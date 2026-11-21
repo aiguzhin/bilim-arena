@@ -13,7 +13,7 @@ const PUBLIC = p => p && ({
   bio: p.bio || '', goal: p.goal || null, goalCombo: p.goal_combo || null, avatar: p.avatar || null, photo: p.photo || null, settings: p.settings || {},
   role: p.role || 'student', classId: p.class_id || null,
   birthDate: p.birth_date ? String(p.birth_date instanceof Date ? p.birth_date.toISOString() : p.birth_date).slice(0, 10) : null, phone: p.phone || null,
-  needsProfile: !p.birth_date || !p.phone, canRename: !!p.google_sub && !p.birth_date
+  needsProfile: false, canRename: !!p.google_sub && !p.birth_date && !p.phone
 });
 // То, что видят другие игроки на странице профиля.
 const OPEN = p => p && ({
@@ -83,7 +83,7 @@ function memoryStore() {
         return Object.values(m).map(g => ({ name: g.name, city: g.city, rating: Math.round(g.sum / g.n), players: g.n })).sort((a, b) => b.rating - a.rating).slice(0, 50);
       };
       return {
-        players: [...list].sort((a, b) => b.rating - a.rating).slice(0, 50).map(p => ({ username: p.username, name: p.name, school: p.school, city: p.city, rating: p.rating, games: p.games, wins: p.wins })),
+        players: list.filter(p => p.settings?.rating !== 'hide').sort((a, b) => b.rating - a.rating).slice(0, 50).map(p => ({ username: p.username, name: p.name, school: p.school, city: p.city, rating: p.rating, games: p.games, wins: p.wins })),
         schools: group(p => p.school ? `${p.school}|${p.city}` : '').map(s => ({ ...s, name: s.name.split('|')[0] })),
         cities: group(p => p.city).map(({ city, ...c }) => c)
       };
@@ -230,7 +230,7 @@ function pgStore(url) {
       return { subjects, recent };
     },
     async leaders() {
-      const players = (await q('select username, name, school, city, rating, games, wins from players where games>0 and role is distinct from $$teacher$$ order by rating desc limit 50')).rows;
+      const players = (await q(`select username, name, school, city, rating, games, wins from players where games>0 and role is distinct from $$teacher$$ and coalesce(settings->>'rating', '') <> 'hide' order by rating desc limit 50`)).rows;
       const schools = (await q(`select school as name, city, round(avg(rating))::int as rating, count(*)::int as players
         from players where games>0 and role is distinct from $$teacher$$ and school<>'' group by school, city order by rating desc limit 50`)).rows;
       const cities = (await q(`select city as name, round(avg(rating))::int as rating, count(*)::int as players

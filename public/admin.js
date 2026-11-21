@@ -71,8 +71,11 @@ window.ADMIN = (() => {
     box.innerHTML = `<form class="adm-ban card" id="admBan"><h2 class="adm-h">Ограничить чат</h2>
         <div class="adm-row"><input class="input" id="banUser" placeholder="@логин" required><select class="input" id="banDays"><option value="1">1 день</option><option value="7" selected>7 дней</option><option value="30">30 дней</option><option value="3650">навсегда</option><option value="0">снять ограничение</option></select>
         <button class="btn" type="submit">Применить</button></div><p class="form-note" id="banMsg"></p></form>
+      <form class="adm-ban card" id="admReset"><h2 class="adm-h">Код для входа (ученик забыл пароль)</h2>
+        <div class="adm-row"><input class="input" id="rsUser" placeholder="@логин" required><span></span><button class="btn" type="submit">Выдать код</button></div><p class="form-note" id="rsMsg"></p></form>
       <h2 class="adm-h">Жалобы на сообщения</h2>${rows || '<p class="muted">Жалоб нет.</p>'}`;
     const ban = async (username, days) => { const r = await api('/api/admin/ban', 'POST', { username, days }); return days ? `@${r.username}: чат ограничен до ${when(r.ban.until)}` : `@${r.username}: ограничение снято`; };
+    $('#admReset').onsubmit = async e => { e.preventDefault(); try { const r = await api('/api/admin/reset', 'POST', { username: $('#rsUser').value }); $('#rsMsg').textContent = `@${r.username}: ${r.code} — действует 24 часа, вводится на странице «Забыли пароль?».`; } catch (er) { $('#rsMsg').textContent = er.message; } };
     $('#admBan').onsubmit = async e => { e.preventDefault(); try { $('#banMsg').textContent = await ban($('#banUser').value, +$('#banDays').value); } catch (er) { $('#banMsg').textContent = er.message; } };
     box.querySelectorAll('[data-hide],[data-ok]').forEach(b => b.onclick = async () => { b.disabled = true; await api('/api/admin/reports/' + (b.dataset.hide || b.dataset.ok), 'POST', { action: b.dataset.hide ? 'hide' : 'ok' }); reports(box); });
     box.querySelectorAll('[data-ban]').forEach(b => b.onclick = async () => { b.disabled = true; try { await ban(b.dataset.ban, 7); reports(box); } catch (er) { b.textContent = er.message; } });

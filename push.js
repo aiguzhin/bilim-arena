@@ -54,7 +54,7 @@ module.exports = function (app, { db, auth, wrap, online, edu }) {
   }
   const L = (p, ru, kk) => (p?.settings?.lang === 'kk' ? kk : ru);
 
-  // Вечернее напоминание о серии: в 19:00 по Казахстану тем, у кого серия есть, а сегодня занятий ещё не было.
+  // Вечернее напоминание (только для тех, кто сам включил уведомления): в 19:00 по Казахстану, если сегодня занятий ещё не было.
   async function streakReminders() {
     const ids = (await db.kvGet('push:index'))?.val?.ids || [];
     const today = dayOf(Date.now());
@@ -66,7 +66,7 @@ module.exports = function (app, { db, auth, wrap, online, edu }) {
         const rows = await db.rows([pid]);
         const last = [...rows.practice.map(x => x.created_at), ...rows.mocks.map(t => t.finished_at), ...rows.games.map(g => g.created_at), ...rows.entries.map(e => e.finished_at)].filter(Boolean).map(dayOf).sort().pop();
         if (!a.streak || last === today) continue;
-        await send(pid, { title: L(p, `Серия ${a.streak} дн. сгорит в полночь`, `${a.streak} күндік серия түн ортасында жанып кетеді`), body: L(p, 'Хватит 15 вопросов — 5 минут.', '15 сұрақ жеткілікті — 5 минут.'), url: '/practice', tag: 'streak' });
+        await send(pid, { title: L(p, 'Короткая тренировка на сегодня', 'Бүгінгі қысқа жаттығу'), body: L(p, '10 вопросов по вашим слабым темам — около 5 минут. Можно и пропустить.', 'Әлсіз тақырыптарыңыз бойынша 10 сұрақ — шамамен 5 минут. Өткізіп жіберуге де болады.'), url: '/practice', tag: 'streak' });
       } catch (e) { console.error('push streak', e.message); }
     }
   }

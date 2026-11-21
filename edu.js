@@ -25,7 +25,7 @@ const ACT_CAP = 300;
 
 const PROFILE_ROTATION = ['math', 'history', 'physics', 'biology', 'chemistry', 'geography', 'worldhistory', 'informatics', 'english', 'law'];
 
-module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, LANGS }) {
+module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, LANGS, reset }) {
   const isTeacher = p => p.role === 'teacher';
   const teacherOnly = (req, res, next) => (isTeacher(req.player) ? next() : res.status(403).json({ error: 'teacher' }));
 
@@ -117,6 +117,13 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
     const p = await db.get(String(req.params.pid));
     if (p?.class_id === c.id) await db.setClass(p.id, null);
     res.json({ ok: true });
+  }));
+  // Ученик забыл пароль: учитель выдаёт одноразовый код на сутки, ученик вводит его на странице «Забыли пароль?».
+  app.post('/api/classes/:id/members/:pid/reset', auth, teacherOnly, wrap(async (req, res) => {
+    const c = await ownClass(req, res); if (!c) return;
+    const p = await db.get(String(req.params.pid));
+    if (p?.class_id !== c.id) return res.status(404).json({ error: 'notfound' });
+    res.json({ code: await reset.issue(p.id, 'teacher'), username: p.username });
   }));
   // Учитель подтверждает результат, если подозрение не подтвердилось.
   app.post('/api/classes/:id/clear', auth, teacherOnly, wrap(async (req, res) => {
@@ -340,7 +347,7 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
     const rows = ok.map((e, i) => ({ place: i + 1, username: e.username, name: e.name, school: e.school, city: e.city, photo: pu(e), avatar: e.avatar, score: e.score, max: e.max, time: e.time_ms, me: e.player_id === me }));
     const mine = done.find(e => e.player_id === me);
     const sch = {};
-    for (const e of ok) (sch[`${e.school}|${e.city}`] ||= { name: e.school, city: e.city, scores: [] }).scores.push(e.score);
+    for (const e of ok) if (e.school) (sch[`${e.school}|${e.city}`] ||= { name: e.school, city: e.city, scores: [] }).scores.push(e.score);
     const schools = Object.values(sch).map(s => ({ name: s.name, city: s.city, n: s.scores.length, avg: round1(avg(s.scores.sort((a, b) => b - a).slice(0, 5))) }))
       .sort((a, b) => b.avg - a.avg || b.n - a.n).map((s, i) => ({ ...s, place: i + 1 }));
     return { rows: rows.slice(0, 100), myRow: rows.find(r => r.me) || null, myFlag: mine && !valid(mine) ? mine.flag : null, schools: schools.slice(0, 50), finished: done.length };
@@ -485,12 +492,14 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
       const base = mocks.length ? avg(mocks.slice(0, 2).map(t => t.score)) : null;
       const progress = upto.length >= 3 && season_.length ? round1(avg(upto.slice(-2).map(t => t.score)) - base) : null;
       return {
+        hidden: p.settings?.rating === 'hide',
         username: p.username, name: p.name, school: p.school, city: p.city, photo: pu(p), avatar: p.avatar || null,
         best: season_.length ? Math.max(...season_.map(t => t.score)) : null, mocks: season_.length, base, progress, activity: Math.min(ACT_CAP, act)
       };
     });
     const sch = {};
-    for (const s of stu) { const k = `${s.school}|${s.city}`; (sch[k] ||= { name: s.school, city: s.city, list: [] }).list.push(s); }
+    // Ученики без школы не попадают в рейтинг школ; скрывшие себя учитываются в среднем школы, но не видны в списке учеников.
+    for (const s of stu) { if (!s.school) continue; const k = `${s.school}|${s.city}`; (sch[k] ||= { name: s.school, city: s.city, list: [] }).list.push(s); }
     const schools = Object.entries(sch).map(([k, s]) => {
       const bests = s.list.map(x => x.best).filter(x => x != null).sort((a, b) => b - a);
       const prog = s.list.map(x => x.progress).filter(x => x != null);
@@ -505,10 +514,11 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
     const leagueOfSchool = new Map(schools.map(s => [`${s.name}|${s.city}`, s.league]));
     for (const s of stu) s.league = leagueOfSchool.get(`${s.school}|${s.city}`);
     const top = (list, key, n = 100) => list.filter(x => x[key] != null && (key !== 'activity' || x[key] > 0)).sort((a, b) => b[key] - a[key]).slice(0, n);
-    const strip = ({ base, ...s }) => s;
+    const strip = ({ base, hidden, ...s }) => s;
+    const shown = stu.filter(s => !s.hidden);
     const data = {
       season,
-      students: { results: top(stu, 'best').map(strip), progress: top(stu, 'progress').map(strip), activity: top(stu, 'activity').map(strip) },
+      students: { results: top(shown, 'best').map(strip), progress: top(shown, 'progress').map(strip), activity: top(shown, 'activity').map(strip) },
       schools: { results: top(schools, 'results'), progress: top(schools, 'progress'), activity: top(schools, 'activity') }
     };
     ratingCache.set(season, { at: Date.now(), data });
@@ -606,10 +616,21 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
     const topics = await topicStats(req.player.id);
     res.json({ subjects, weak, total: map.size, fixed, today, topics: topics.sort((a, b) => a.pct - b.pct), weakTopics: weakTopics(topics) });
   }));
+  // Незаконченная тренировка хранится на сервере (kv['ps:<id>']), чтобы продолжить с любого устройства.
+  const psKey = pid => 'ps:' + pid;
+  const itemView = (id, ord, mistakes) => { const q = mock.byId.get(id); return q && { id, ord, mistake: mistakes.has(id), k: id.split(':')[0], q: mock.view({ id, ord }, false) }; };
+  const bookmarksOf = async pid => ((await db.kvGet('bm:' + pid))?.val?.ids || []).filter(id => mock.byId.has(id));
+
   app.post('/api/practice/start', auth, wrap(async (req, res) => {
     const k = req.body?.subject ? String(req.body.subject) : null;
     if (k && !BANK[k]) return res.status(400).json({ error: 'pick' });
     const { map } = await mistakeMap(req.player.id);
+    if (req.body?.bookmarks) {
+      const ids = shuffle((await bookmarksOf(req.player.id)).filter(id => !k || id.startsWith(k + ':'))).slice(0, 10);
+      const items = ids.map(id => itemView(id, shuffle([...Array(mock.byId.get(id).o.ru.length).keys()]), map)).filter(Boolean);
+      if (items.length) await db.kvSet(psKey(req.player.id), { k, tp: null, src: 'bm', items: items.map(x => ({ id: x.id, ord: x.ord })), i: 0, right: 0, at: Date.now() });
+      return res.json({ items, fromMistakes: 0 });
+    }
     const tp = k && req.body?.topic ? String(req.body.topic) : null;
     if (tp && !TOPICS.info(k, tp)) return res.status(400).json({ error: 'pick' });
     const inTopic = id => !tp || mock.byId.get(id)?.tp === tp;
@@ -621,7 +642,8 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
       ids.push(...shuffle(BANK[k].q.filter(q => !seen.has(q.id) && (!tp || q.tp === tp)).map(q => q.id)).slice(0, 10 - ids.length));
     }
     if (!ids.length) return res.json({ items: [], fromMistakes: 0 });
-    const items = ids.map(id => { const q = mock.byId.get(id); const it = { id, ord: shuffle([...Array(q.o.ru.length).keys()]) }; return { id, ord: it.ord, mistake: map.has(id), k: id.split(':')[0], q: mock.view(it, false) }; });
+    const items = ids.map(id => itemView(id, shuffle([...Array(mock.byId.get(id).o.ru.length).keys()]), map)).filter(Boolean);
+    await db.kvSet(psKey(req.player.id), { k, tp, src: 'practice', items: items.map(x => ({ id: x.id, ord: x.ord })), i: 0, right: 0, at: Date.now() });
     res.json({ items, fromMistakes });
   }));
   app.post('/api/practice/check', auth, wrap(async (req, res) => {
@@ -644,12 +666,59 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
         if (!(id in mine)) { mine[id] = v.got === v.max ? 1 : 0; await db.kvSet('hwres:' + h.id, all); }
       }
     }
-    res.json({ got: v.got, max: v.max, a: v.a, e: v.e, note: ti?.note ? { topic: ti.name, text: ti.note } : null });
+    if (!req.body?.hw) {
+      const ps = (await db.kvGet(psKey(req.player.id)))?.val;
+      const cur = ps?.items?.[ps.i];
+      if (cur && cur.id === id) await db.kvSet(psKey(req.player.id), { ...ps, i: ps.i + 1, right: ps.right + (v.got === v.max ? 1 : 0), at: Date.now() });
+    }
+    res.json({ got: v.got, max: v.max, a: v.a, e: v.e, tp: q.tp && q.tp !== 'other' ? q.tp : null, note: ti?.note ? { topic: ti.name, text: ti.note } : null });
   }));
   app.post('/api/practice/done', auth, wrap(async (req, res) => {
     const n = Math.max(0, Math.min(50, Math.round(Number(req.body?.n) || 0))), c = Math.max(0, Math.min(n, Math.round(Number(req.body?.correct) || 0)));
     if (n) { await db.logPractice(req.player.id, n, c); ratingCache.clear(); }
+    if (!req.body?.hw) await db.kvSet(psKey(req.player.id), null);
     res.json({ ok: true });
+  }));
+
+  // Продолжить незаконченную тренировку (не старше 7 дней).
+  app.get('/api/practice/resume', auth, wrap(async (req, res) => {
+    const ps = (await db.kvGet(psKey(req.player.id)))?.val;
+    if (!ps?.items?.length || ps.i >= ps.items.length || Date.now() - ps.at > 7 * 864e5) return res.json({ session: null });
+    const { map } = await mistakeMap(req.player.id);
+    const items = ps.items.map(x => itemView(x.id, x.ord, map));
+    if (items.some(x => !x)) return res.json({ session: null });
+    res.json({ session: { k: ps.k, tp: ps.tp, src: ps.src, tpName: ps.tp ? TOPICS.nameOf(ps.k, ps.tp) : null, i: ps.i, right: ps.right, items } });
+  }));
+
+  // Закладки: сложные вопросы, к которым ученик хочет вернуться (до 300).
+  app.get('/api/bookmarks', auth, wrap(async (req, res) => {
+    const ids = await bookmarksOf(req.player.id);
+    res.json({ list: ids.slice().reverse().map(id => { const q = mock.byId.get(id); return { id, k: id.split(':')[0], t: q.t, tp: q.tp && q.tp !== 'other' ? q.tp : null, tpName: q.tp && q.tp !== 'other' ? TOPICS.nameOf(id.split(':')[0], q.tp) : null }; }) });
+  }));
+  app.post('/api/bookmarks', auth, wrap(async (req, res) => {
+    const id = String(req.body?.id || '');
+    if (!mock.byId.has(id)) return res.status(400).json({ error: 'pick' });
+    let ids = (await bookmarksOf(req.player.id)).filter(x => x !== id);
+    if (req.body?.on) ids = [...ids, id].slice(-300);
+    await db.kvSet('bm:' + req.player.id, { ids });
+    res.json({ on: !!req.body?.on, count: ids.length });
+  }));
+
+  // Пример тренировки без регистрации: 5 вопросов с разбором, ничего не сохраняется.
+  const demoPool = k => (BANK[k]?.q || []).filter(q => q.e && (q.e.ru || q.e.kk) && !q.type && !q.img && !q.ctx);
+  app.get('/api/demo', wrap(async (req, res) => {
+    const k = BANK[req.query.s] ? String(req.query.s) : 'math';
+    const items = shuffle(demoPool(k).slice()).slice(0, 5).map(q => itemView(q.id, shuffle([...Array(q.o.ru.length).keys()]), new Set()));
+    res.set('Cache-Control', 'no-store').json({ k, items, subjects: Object.keys(BANK).filter(x => demoPool(x).length >= 5) });
+  }));
+  app.post('/api/demo/check', wrap(async (req, res) => {
+    const id = String(req.body?.id || ''), q = mock.byId.get(id), ord = req.body?.ord;
+    if (!q || !Array.isArray(ord) || ord.length !== q.o.ru.length || [...ord].sort((a, b) => a - b).some((v, i) => v !== i)) return res.status(400).json({ error: 'pick' });
+    const it = { id, ord };
+    const answer = mock.cleanAnswers([{ k: 'x', items: [it] }], { 'x.0': req.body?.answer })['x.0'];
+    const v = mock.view(it, true, answer);
+    const ti = q.tp && q.tp !== 'other' ? TOPICS.info(id.split(':')[0], q.tp) : null;
+    res.json({ got: v.got, max: v.max, a: v.a, e: v.e, tp: ti ? q.tp : null, note: v.got < v.max && ti?.note ? { topic: ti.name, text: ti.note } : null });
   }));
 
   return { ratingCache, ensureWeekly, topicStats, weakTopics, achievementsOf };

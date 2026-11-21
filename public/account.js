@@ -61,7 +61,9 @@ window.ACC = (() => {
     $('#menuList').innerHTML = `
       ${item('/me', A().tabProfile)}${item('/me/achievements', A().tabAch)}${item('/me/results', A().tabResults)}${me.role === 'teacher' ? item('/teacher', A().menuTeacher) : item('/me/class', A().tabClass)}${item('/settings', A().tabSettings)}
       <hr>
-      ${item('/chat', X.lang() === 'kk' ? 'Чаттар' : 'Чаты')}${item('/friends', A().menuFriends)}${item('/ent', L.navEnt)}${item('/theory', X.lang() === 'kk' ? 'Теория' : 'Теория')}${item('/ent/register', A().menuEntReg)}${item('/games', L.navGames)}${item('/unis', L.navUnis)}${item('/tournaments', L.navTours)}${item('/practice', A().menuPractice)}${item('/play', L.navPlay)}${item('/rating', L.navRating)}${item('/about', L.navAbout)}
+      ${item('/practice', A().menuPractice)}${item('/ent', L.navEnt)}${item('/theory', L.navTheory)}${item('/plan', X.lang() === 'kk' ? 'Прогресс және жоспар' : 'Прогресс и план')}${item('/unis', L.navUnis)}
+      <hr>
+      ${item('/games', L.navGames)}${item('/tournaments', L.navTours)}${item('/rating', L.navRating)}${item('/chat', X.lang() === 'kk' ? 'Чаттар' : 'Чаты')}${item('/friends', A().menuFriends)}${item('/ent/register', A().menuEntReg)}${item('/about', L.navAbout)}
       <hr>
       <button type="button" data-pwa-install ${PWA.canInstall() ? '' : 'hidden'} onclick="PWA.install()">${PWA.t().install}</button>
       <button type="button" id="menuSwitch">${A().switchAcc}</button>
@@ -82,7 +84,7 @@ window.ACC = (() => {
         ${avatar(u, 'lg')}
         <div class="phead__main">
           <h1>${X.esc(u.name)}</h1>
-          <p class="phead__meta">@${X.esc(u.username)} · ${X.esc(schoolName(u.school))}, ${X.esc(X.cityName(u.city))}</p>
+          <p class="phead__meta">@${X.esc(u.username)} · ${X.esc([schoolName(u.school), X.cityName(u.city)].filter(Boolean).join(', '))}</p>
           <p class="phead__bio ${u.bio ? '' : 'is-empty'}">${u.bio ? X.esc(u.bio) : A().noBio}</p>
           ${since ? `<p class="phead__since">${X.L().memberSince(since)}</p>` : ''}
         </div>
@@ -131,9 +133,9 @@ window.ACC = (() => {
         <div><b class="num">${u.rating}</b><span>${L.tRating}</span></div>
         <div><b class="num">${u.games}</b><span>${L.tGames}</span></div>
         <div><b class="num">${u.wins}</b><span>${L.tWins}</span></div>
-        <div><b class="num">${acc === null ? '—' : acc + '%'}</b><span>${L.tAcc}</span></div>
+        <div><b class="num">${acc === null ? `<small class="muted">${X.lang() === 'kk' ? 'әлі жоқ' : 'пока нет'}</small>` : acc + '%'}</b><span>${L.tAcc}</span></div>
         <div><b class="num">${d.mocks.count}</b><span>${A().tMocks}</span></div>
-        <div><b class="num">${best ?? '—'}</b><span>${A().tBest}</span></div>
+        <div><b class="num">${best ?? `<small class="muted">${X.lang() === 'kk' ? 'әлі жоқ' : 'пока нет'}</small>`}</b><span>${A().tBest}</span></div>
       </div>
       <div class="glink">
         ${u.google ? `<span class="glink__ok">${L.gLinked}</span>` : `<div class="glink__row"><span>${L.gLinkLead}</span><div class="gblock" hidden><div id="gLinkBox" class="gbtn"></div></div></div><p class="form-error" id="gLinkError" role="alert"></p>`}
@@ -338,7 +340,26 @@ window.ACC = (() => {
       <section class="sgroup"><h3>${A().comboTitle}</h3><p class="hint" style="margin:-4px 0 12px">${A().comboHint}</p>
         <div class="combos">${Object.keys(X.meta().combos).map(c => `<label><input type="radio" name="combo" value="${c}" ${(u.goalCombo || ls.get('ba_ent_combo')) === c ? 'checked' : ''}><div class="opt">${X.esc(X.topicName('combo:' + c))}</div></label>`).join('')}</div>
       </section>`;
+    const PV = X.lang() === 'kk' ? {
+      privTitle: 'Құпиялылық', seen: 'Басқаларға көрінетіні: аты, логин, мектеп пен қала, аватар және рейтингтегі нәтижелер. Туған күні мен телефонды ешкім көрмейді.',
+      ratingOn: 'Мені оқушылар рейтингінде көрсету', ratingHint: 'Өшірсеңіз, атыңыз тізімдерде шықпайды. Нәтижеңіз мектептің орташа балына есептеледі, бірақ атыңыз көрсетілмейді.',
+      dm: 'Маған тек достарым жаза алады', recTitle: 'Қалпына келтіру коды', recText: 'Құпиясөзді ұмытсаңыз, осы кодпен жаңасын қоя аласыз. Кодты жазып алыңыз немесе скриншот жасаңыз — ол бір рет қана көрсетіледі.',
+      recHas: d => `Код ${d} жасалған.`, recNone: 'Код әлі жасалмаған.', recBtn: 'Код жасау', recNew: 'Жаңа код жасау (ескісі жарамсыз болады)', recShow: 'Сіздің кодыңыз:', recCopy: 'Көшіру', copied: 'Көшірілді'
+    } : {
+      privTitle: 'Приватность', seen: 'Другим видны: имя, логин, школа и город, аватар и результаты в рейтингах. Дату рождения и телефон не видит никто.',
+      ratingOn: 'Показывать меня в рейтинге учеников', ratingHint: 'Если выключить, ваше имя не появится в списках. Результат учитывается в среднем балле школы без имени.',
+      dm: 'Писать мне могут только друзья', recTitle: 'Код восстановления', recText: 'Если забудете пароль, с этим кодом можно задать новый. Запишите код или сделайте скриншот — он показывается один раз.',
+      recHas: d => `Код создан ${d}.`, recNone: 'Код ещё не создан.', recBtn: 'Создать код', recNew: 'Создать новый код (старый перестанет работать)', recShow: 'Ваш код:', recCopy: 'Скопировать', copied: 'Скопировано'
+    };
     if (sub === 'account') body = `
+      <section class="sgroup"><h3>${PV.privTitle}</h3><p class="muted">${PV.seen}</p>
+        <label class="scheck"><input type="checkbox" id="pvRating" ${u.settings?.rating === 'hide' ? '' : 'checked'}><span><b>${PV.ratingOn}</b><small class="muted">${PV.ratingHint}</small></span></label>
+        <label class="scheck"><input type="checkbox" id="pvDm" ${u.settings?.dm === 'friends' ? 'checked' : ''}><span><b>${PV.dm}</b></span></label>
+      </section>
+      <section class="sgroup"><h3>${PV.recTitle}</h3><p class="muted">${PV.recText}</p><p class="hint" id="recState"></p>
+        <div id="recCode" hidden></div>
+        <button type="button" class="btn btn--ghost btn--sm" id="recBtn">${PV.recBtn}</button>
+      </section>
       <section class="sgroup"><h3>${A().passTitle}</h3>
         ${u.hasPassword ? '' : `<p class="hint" style="margin:-4px 0 12px">${A().passGoogle}</p>`}
         <form id="passForm" class="sform">
@@ -377,6 +398,24 @@ window.ACC = (() => {
       try { const r = await X.api('/api/me/password', { method: 'POST', body: { current: pf.elements.current?.value || '', next: pf.elements.next.value } }); X.setMe(r.user); X.toast(A().passDone); viewSettings('account'); }
       catch (x) { $('#passErr').textContent = L.err[x.code] || L.err.server; }
     };
+    const pvR = $('#pvRating'); if (pvR) pvR.onchange = () => saveSetting({ rating: pvR.checked ? 'show' : 'hide' }).then(() => X.toast(A().saved));
+    const pvD = $('#pvDm'); if (pvD) pvD.onchange = () => saveSetting({ dm: pvD.checked ? 'friends' : 'all' }).then(() => X.toast(A().saved));
+    const recBtn = $('#recBtn');
+    if (recBtn) {
+      const state = r => { $('#recState').textContent = r.has ? PV.recHas(fmtDate(new Date(r.at).toISOString(), X.lang(), true)) : PV.recNone; recBtn.textContent = r.has ? PV.recNew : PV.recBtn; };
+      X.api('/api/me/recovery').then(state).catch(() => {});
+      recBtn.onclick = async () => {
+        recBtn.disabled = true; recBtn.classList.add('is-busy');
+        try {
+          const r = await X.api('/api/me/recovery', { method: 'POST' });
+          const box = $('#recCode'); box.hidden = false;
+          box.innerHTML = `<p>${PV.recShow}</p><div class="reccode"><b class="num">${X.esc(r.code)}</b><button type="button" class="btn btn--sm btn--ghost" id="recCopy">${PV.recCopy}</button></div>`;
+          $('#recCopy').onclick = async () => { try { await navigator.clipboard.writeText(r.code); X.toast(PV.copied); } catch {} };
+          state({ has: true, at: Date.now() });
+        } catch (x) { X.toast(L.err[x.code] || L.err.server); }
+        recBtn.disabled = false; recBtn.classList.remove('is-busy');
+      };
+    }
     const la = $('#logoutAll'); if (la) la.onclick = async () => { try { await X.api('/api/me/logout-all', { method: 'POST' }); X.toast(A().sessionsDone); } catch {} };
     const lm = $('#logoutMe'); if (lm) lm.onclick = () => X.logout();
     const df = $('#delForm');
@@ -412,7 +451,7 @@ window.ACC = (() => {
         ${avatar(u, 'lg')}
         <div class="phead__main">
           <h1>${X.esc(u.name)}</h1>
-          <p class="phead__meta">@${X.esc(u.username)} · ${X.esc(schoolName(u.school))}, ${X.esc(X.cityName(u.city))}</p>
+          <p class="phead__meta">@${X.esc(u.username)} · ${X.esc([schoolName(u.school), X.cityName(u.city)].filter(Boolean).join(', '))}</p>
           ${u.bio ? `<p class="phead__bio">${X.esc(u.bio)}</p>` : ''}
           ${since ? `<p class="phead__since">${L.memberSince(since)}</p>` : ''}
         </div>

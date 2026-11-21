@@ -9,7 +9,7 @@ const ADMIN_HASH = process.env.ADMIN_HASH || '9fec17eaf0d66962cfd9b5644de08a8806
 const BACKUP_DIR = process.env.BACKUP_DIR || path.join(__dirname, 'backups');
 const KEEP = 14;
 
-module.exports = function (app, { db, wrap, BANK, chat }) {
+module.exports = function (app, { db, wrap, BANK, chat, reset }) {
   const tries = new Map();
   function admin(req, res, next) {
     const ip = req.ip || '';
@@ -70,6 +70,13 @@ module.exports = function (app, { db, wrap, BANK, chat }) {
     const val = days ? { on: true, until: Date.now() + days * 864e5, at: Date.now() } : { on: false };
     await db.kvSet('chatban:' + p.id, val);
     res.json({ ok: true, username: p.username, ban: val });
+  }));
+
+  // Код сброса пароля для ученика, который обратился в поддержку (действует сутки).
+  app.post('/api/admin/reset', admin, wrap(async (req, res) => {
+    const p = await db.findByUsername(String(req.body?.username || '').trim().toLowerCase().replace(/^@/, ''));
+    if (!p) return res.status(404).json({ error: 'notfound' });
+    res.json({ code: await reset.issue(p.id, 'admin'), username: p.username });
   }));
 
   app.get('/api/admin/questions', admin, wrap(async (req, res) => res.json({ list: (await customs()).slice().reverse() })));

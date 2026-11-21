@@ -389,7 +389,7 @@ window.EDU = (() => {
     if (d.table) {
       const rows = d.table.rows;
       table = `<h2 class="me__h2">${t().standings}</h2>${rows.length ? `<table class="table"><thead><tr><th>${t().thPlace}</th><th>${t().thName}</th><th class="r">${t().thScore}</th><th class="r hide-sm">${t().thTime}</th></tr></thead><tbody>
-        ${rows.map(r => `<tr class="${r.me ? 'is-me' : ''} ${r.place <= 3 ? 'top3' : ''}"><td class="pos">${r.place}</td><td><span class="who">${ava(r)}<span><a class="plink" href="/u/${esc(r.username)}" data-link>${esc(r.name)}</a><div class="sub">${esc(schoolName(r.school))}, ${esc(X.cityName(r.city))}</div></span></span></td>
+        ${rows.map(r => `<tr class="${r.me ? 'is-me' : ''} ${r.place <= 3 ? 'top3' : ''}"><td class="pos">${r.place}</td><td><span class="who">${ava(r)}<span><a class="plink" href="/u/${esc(r.username)}" data-link>${esc(r.name)}</a><div class="sub">${esc([schoolName(r.school), X.cityName(r.city)].filter(Boolean).join(', '))}</div></span></span></td>
         <td class="r num"><b>${r.score}</b> / ${r.max}</td><td class="r num hide-sm">${dur(r.time)}</td></tr>`).join('')}</tbody></table>` : `<div class="empty">—</div>`}
         ${d.table.schools.length > 1 ? `<h2 class="me__h2">${t().schoolsTable}</h2><p class="muted" style="margin:-6px 0 12px">${t().schoolsNote}</p><table class="table"><thead><tr><th>#</th><th>${t().thSchool}</th><th class="r hide-sm">${t().thN}</th><th class="r">${t().thAvg}</th></tr></thead><tbody>
         ${d.table.schools.map(s => `<tr><td class="pos">${s.place}</td><td>${esc(schoolName(s.name))}<div class="sub">${esc(X.cityName(s.city))}</div></td><td class="r num hide-sm">${s.n}</td><td class="r num"><b>${s.avg}</b></td></tr>`).join('')}</tbody></table>` : ''}`;
@@ -491,69 +491,210 @@ window.EDU = (() => {
     render();
   }
 
-  // ---------- работа над ошибками ----------
+  // ---------- тренировка: предметы и темы, ошибки, закладки, продолжение ----------
+  const P = () => X.lang() === 'kk' ? {
+    title: 'Жаттығу', lead: 'Пән мен тақырыпты таңдаңыз немесе қателерді қайталаңыз. Әр жаттығу — 10 сұрақ, әр жауаптан кейін талдау.',
+    resume: 'Жалғастыру', resumeOf: (i, n) => `${i} / ${n} сұрақ`, resumeBtn: 'Жалғастыру', bmSession: 'Бетбелгілер',
+    mistakes: 'Қателер', mistLead: n => n ? `Сынақ ҰБТ мен турнирлерде қате жіберілген ${n} тапсырма. Дұрыс шешілгендері тізімнен шығады.` : 'Әзірге қате жоқ. Сынақ ҰБТ немесе турнир тапсырғаннан кейін қате тапсырмалар осында шығады.',
+    mistBtn: '10 қатені шешу', fixed: n => `Түзетілді: ${n}`, today: n => `Бүгін шешілді: ${n}`,
+    rec: 'Қайталауға кеңес', recLead: 'Дұрыс жауабы 75%-дан аз тақырыптар — алдымен осылар.',
+    subjects: 'Пәндер мен тақырыптар', subjLead: 'Пәнді ашып, тақырыпты таңдаңыз.', allTopics: 'Барлық тақырыптан 10 сұрақ', theory: 'Теория',
+    topicsLoading: 'Тақырыптар жүктелуде…', topicsFail: 'Тақырыптарды жүктеу мүмкін болмады.', retry: 'Қайталау', noTopics: 'Бұл пән бойынша тақырыптар әлі бөлінбеген.',
+    acc: (p, n) => `дұрыс ${p}% · ${n} жауап`, notYet: 'әлі шешілмеген', questions: n => `${n} сұрақ`,
+    bm: 'Бетбелгілер', bmLead: 'Қиын сұрақтарды жаттығу кезінде ☆ батырмасымен сақтаңыз.', bmEmpty: 'Әзірге бос.', bmBtn: 'Бетбелгілерді қайталау', bmRemove: 'Алып тастау',
+    star: 'Бетбелгіге қосу', starred: 'Бетбелгіде', yours: 'Сіздің жауабыңыз', correct: 'Дұрыс жауап', solution: 'Шешуі', noSolution: 'Бұл тапсырманың толық шешуі әлі жоқ — дұрыс жауапты және тақырып теориясын қараңыз.',
+    toTheory: 'Тақырып теориясы', plan: 'Прогресс', planLink: 'Дайындық жоспары мен прогресс →'
+  } : {
+    title: 'Тренировка', lead: 'Выберите предмет и тему или повторите ошибки. Каждая тренировка — 10 вопросов с разбором после ответа.',
+    resume: 'Продолжить', resumeOf: (i, n) => `${i} из ${n} вопросов`, resumeBtn: 'Продолжить', bmSession: 'Закладки',
+    mistakes: 'Ошибки', mistLead: n => n ? `${n} заданий с ошибками из пробных ЕНТ и турниров. Решённые верно уходят из списка.` : 'Ошибок пока нет. После пробного ЕНТ или турнира задания с ошибками появятся здесь.',
+    mistBtn: 'Решить 10 ошибок', fixed: n => `Исправлено: ${n}`, today: n => `Сегодня решено: ${n}`,
+    rec: 'Стоит повторить', recLead: 'Темы, где меньше 75% верных ответов, — начните с них.',
+    subjects: 'Предметы и темы', subjLead: 'Откройте предмет и выберите тему.', allTopics: '10 вопросов по всем темам', theory: 'Теория',
+    topicsLoading: 'Загружаем темы…', topicsFail: 'Не удалось загрузить темы.', retry: 'Повторить', noTopics: 'По этому предмету темы пока не выделены.',
+    acc: (p, n) => `верно ${p}% · ответов: ${n}`, notYet: 'ещё не решали', questions: n => `${n} вопр.`,
+    bm: 'Закладки', bmLead: 'Сохраняйте сложные вопросы кнопкой ☆ во время тренировки.', bmEmpty: 'Пока пусто.', bmBtn: 'Повторить закладки', bmRemove: 'Убрать',
+    star: 'В закладки', starred: 'В закладках', yours: 'Ваш ответ', correct: 'Верный ответ', solution: 'Решение', noSolution: 'Подробного решения к этому заданию пока нет — посмотрите верный ответ и теорию по теме.',
+    toTheory: 'Теория по теме', plan: 'Прогресс', planLink: 'План подготовки и прогресс →'
+  };
+  let theoryKeys = null; // темы, у которых есть страница теории: { s: Set(k) }
+  async function loadTheoryKeys() {
+    if (theoryKeys) return theoryKeys;
+    try { const d = await X.api('/api/theory'); theoryKeys = Object.fromEntries((d.subjects || []).map(x => [x.s, new Set((x.topics || []).map(t => t.k))])); } catch { theoryKeys = {}; }
+    return theoryKeys;
+  }
+  const hasTheory = (s, k) => !!theoryKeys?.[s]?.has(k);
+
   async function viewPractice() {
-    X.setTitle(t().prTitle); loading();
+    X.setTitle(P().title); loading();
     const qs = new URLSearchParams(location.search);
-    if (qs.get('s')) { history.replaceState({}, '', '/practice'); return session(qs.get('s'), qs.get('tp') || null); }
-    let d; try { d = await X.api('/api/practice'); } catch { return; }
-    const TT = X.lang() === 'kk'
-      ? { h: 'Әлсіз тақырыптар', lead: 'Дұрыс жауабы 75%-дан аз тақырыптар. Тақырып бойынша 10 сұрақ.', acc: (p, n) => `дұрыс ${p}% · ${n} жауап`, plan: 'Дайындық жоспары' }
-      : { h: 'Слабые темы', lead: 'Темы, где меньше 75% верных ответов. По 10 вопросов на тему.', acc: (p, n) => `верно ${p}% · ответов: ${n}`, plan: 'План подготовки' };
-    const tline = w => `<li class="prow"><div class="prow__name"><b>${esc(X.pick(w.name))}</b><span class="muted">${esc(subj(w.s))} · ${TT.acc(w.pct, w.answered)}</span></div>
-      <div class="acc__bar"><i style="width:${w.pct}%" class="${pctClass(w.pct)}"></i></div><button class="btn btn--sm" data-ts="${w.s}" data-tp="${w.k}">${t().prTrain}</button></li>`;
-    const rows = d.subjects.filter(s => s.mistakes || s.pct != null).sort((a, b) => b.mistakes - a.mistakes || (a.pct ?? 101) - (b.pct ?? 101));
-    const rest = d.subjects.filter(s => !s.mistakes && s.pct == null);
-    const line = s => `<li class="prow"><div class="prow__name"><b>${esc(subj(s.k))}</b><span class="muted">${s.mistakes ? t().prMist(s.mistakes) : ''}${s.mistakes && s.pct != null ? ' · ' : ''}${s.pct != null ? t().prAcc(s.pct) : s.mistakes ? '' : t().prNoData}</span></div>
-      ${s.pct != null ? `<div class="acc__bar"><i style="width:${s.pct}%" class="${pctClass(s.pct)}"></i></div>` : '<div></div>'}
-      <button class="btn btn--sm ${s.mistakes ? '' : 'btn--ghost'}" data-s="${s.k}">${t().prTrain}</button></li>`;
+    if (qs.get('s') || qs.get('bm')) { history.replaceState({}, '', '/practice'); return session(qs.get('s') || null, qs.get('tp') || null, null, { bookmarks: !!qs.get('bm') }); }
+    let d, resume, bm;
+    try { [d, resume, bm] = await Promise.all([X.api('/api/practice'), X.api('/api/practice/resume').catch(() => ({})), X.api('/api/bookmarks').catch(() => ({ list: [] })), loadTheoryKeys()]); } catch { return; }
+    const T = P(), rs = resume?.session;
+    const acc = (pct, n) => pct == null ? `<span class="muted">${T.notYet}</span>` : `<span class="muted">${T.acc(pct, n)}</span>`;
+    const bar = pct => pct == null ? '<div></div>' : `<div class="acc__bar"><i style="width:${pct}%" class="${pctClass(pct)}"></i></div>`;
+    const tline = w => `<li class="prow"><div class="prow__name"><b>${esc(X.pick(w.name))}</b><span class="muted">${esc(subj(w.s))} · ${T.acc(w.pct, w.answered)}</span></div>
+      ${bar(w.pct)}<div class="prow__acts">${hasTheory(w.s, w.k) ? `<a class="btn btn--sm btn--ghost" href="/theory/${w.s}/${w.k}" data-link>${T.theory}</a>` : ''}<button type="button" class="btn btn--sm" data-ts="${w.s}" data-tp="${w.k}">${t().prTrain}</button></div></li>`;
+    const order = d.subjects.slice().sort((a, b) => (X.meta().mandatory || []).includes(b.k) - (X.meta().mandatory || []).includes(a.k));
+    const sline = s => `<li class="psubj"><details data-subj="${s.k}"><summary><span class="psubj__name"><b>${esc(subj(s.k))}</b>${s.mistakes ? `<span class="psubj__mist">${t().prMist(s.mistakes)}</span>` : ''}</span>
+      <span class="psubj__acc">${s.pct != null ? `${s.pct}%` : ''}</span><svg class="psubj__chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m8 10 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></summary>
+      <div class="psubj__body" data-topics="${s.k}"></div></details></li>`;
     X.app.innerHTML = page(`
-      <h1>${t().prTitle}</h1><p class="page__lead">${t().prLead}</p>
-      <div class="pstats"><span>${t().prWait(d.total)}</span><span>${t().prFixed(d.fixed)}</span><span>${t().prToday(d.today)}</span></div>
-      ${d.total ? `<button class="btn" data-s="">${t().prAll}</button>` : `<div class="empty">${t().prEmpty}<br><a class="btn" href="/ent" data-link>${X.L().navEnt}</a></div>`}
-      ${d.weakTopics?.length ? `<section class="pplan"><h2>${TT.h}</h2><p class="muted">${TT.lead} <a href="/plan" data-link>${TT.plan} →</a></p><ul class="prlist">${d.weakTopics.map(tline).join('')}</ul></section>` : ''}
-      ${d.weak.length ? `<section class="pplan"><h2>${t().prPlan}</h2><p class="muted">${t().prPlanLead}</p><ul class="prlist">${d.weak.map(k => line(d.subjects.find(s => s.k === k))).join('')}</ul></section>` : ''}
-      <h2 class="me__h2">${t().prSubjects}</h2>
-      <ul class="prlist">${rows.concat(rest).map(line).join('')}</ul>`);
+      <h1>${T.title}</h1><p class="page__lead">${T.lead}</p>
+      ${rs ? `<a class="pcont" href="#" id="pResume"><span class="pcont__k">${T.resume}</span><b>${esc(rs.src === 'bm' ? T.bmSession : rs.k ? subj(rs.k) : T.mistakes)}${rs.tpName ? ' · ' + esc(X.pick(rs.tpName)) : ''}</b><span class="muted">${T.resumeOf(rs.i, rs.items.length)}</span><em>${T.resumeBtn} →</em></a>` : ''}
+      <section class="psec"><div class="psec__head"><h2>${T.mistakes}</h2>${d.total ? `<button type="button" class="btn btn--sm" data-s="">${T.mistBtn}</button>` : ''}</div>
+        <p class="muted">${T.mistLead(d.total)}</p>
+        ${d.total || d.fixed ? `<p class="pstats"><span>${T.fixed(d.fixed)}</span><span>${T.today(d.today)}</span></p>` : `<p><a class="btn btn--ghost btn--sm" href="/ent" data-link>${X.L().navEnt}</a></p>`}</section>
+      ${d.weakTopics?.length ? `<section class="psec"><div class="psec__head"><h2>${T.rec}</h2></div><p class="muted">${T.recLead}</p><ul class="prlist">${d.weakTopics.map(tline).join('')}</ul></section>` : ''}
+      <section class="psec" id="subjects"><div class="psec__head"><h2>${T.subjects}</h2></div><p class="muted">${T.subjLead}</p><ul class="psubjs">${order.map(sline).join('')}</ul></section>
+      <section class="psec" id="bookmarks"><div class="psec__head"><h2>${T.bm} <span class="muted num">${bm.list.length || ''}</span></h2>${bm.list.length ? `<button type="button" class="btn btn--sm" id="bmGo">${T.bmBtn}</button>` : ''}</div>
+        ${bm.list.length ? `<ul class="bmlist">${bm.list.slice(0, 20).map(b => `<li><div><span class="muted">${esc(subj(b.k))}${b.tpName ? ' · ' + esc(X.pick(b.tpName)) : ''}</span><p>${fmtTxt(String(X.pick(b.t) || '').slice(0, 160))}</p></div><button type="button" class="linkbtn" data-unbm="${b.id}">${T.bmRemove}</button></li>`).join('')}</ul>` : `<p class="muted">${T.bmLead}</p>`}</section>
+      <p><a href="/plan" data-link>${T.planLink}</a></p>`);
+    if (rs) $('#pResume').onclick = e => { e.preventDefault(); session(rs.k, rs.tp, null, { resume: rs }); };
     X.app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => session(b.dataset.s || null));
     X.app.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => session(b.dataset.ts, b.dataset.tp));
+    const bmGo = $('#bmGo'); if (bmGo) bmGo.onclick = () => session(null, null, null, { bookmarks: true });
+    X.app.querySelectorAll('[data-unbm]').forEach(b => b.onclick = async () => {
+      b.disabled = true;
+      try { await X.api('/api/bookmarks', { method: 'POST', body: { id: b.dataset.unbm, on: false } }); b.closest('li').remove(); } catch (x) { X.toast(errText(x)); b.disabled = false; }
+    });
+    // Темы предмета загружаются при раскрытии.
+    const topicsBox = async box => {
+      const k = box.dataset.topics;
+      box.innerHTML = `<p class="muted">${T.topicsLoading}</p>`;
+      let r; try { r = await X.api('/api/topics/' + k); } catch { box.innerHTML = `<p class="muted">${T.topicsFail} <button type="button" class="linkbtn" data-retry>${T.retry}</button></p>`; box.querySelector('[data-retry]').onclick = () => topicsBox(box); return; }
+      const mine = new Map((d.topics || []).filter(x => x.s === k).map(x => [x.k, x]));
+      const s = d.subjects.find(x => x.k === k);
+      box.innerHTML = `${r.topics?.length ? `<ul class="prlist">${r.topics.map(tp => { const m = mine.get(tp.k); return `<li class="prow"><div class="prow__name"><b>${esc(X.pick(tp.name))}</b>${acc(m?.pct ?? null, m?.answered)}</div>${bar(m?.pct ?? null)}
+          <div class="prow__acts">${hasTheory(k, tp.k) ? `<a class="btn btn--sm btn--ghost" href="/theory/${k}/${tp.k}" data-link>${T.theory}</a>` : ''}<button type="button" class="btn btn--sm" data-ts="${k}" data-tp="${tp.k}">${t().prTrain}</button></div></li>`; }).join('')}</ul>` : `<p class="muted">${T.noTopics}</p>`}
+        <p class="psubj__all"><button type="button" class="btn btn--sm btn--ghost" data-s="${k}">${T.allTopics}</button>${s?.pct != null ? ` <span class="muted">${t().prAcc(s.pct)}</span>` : ''}</p>`;
+      box.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => session(b.dataset.ts, b.dataset.tp));
+      box.querySelectorAll('[data-s]').forEach(b => b.onclick = () => session(b.dataset.s));
+    };
+    X.app.querySelectorAll('details[data-subj]').forEach(dt => dt.addEventListener('toggle', () => { const box = dt.querySelector('[data-topics]'); if (dt.open && !box.dataset.ok) { box.dataset.ok = 1; topicsBox(box); } }));
+    if (location.hash === '#subjects') $('#subjects')?.scrollIntoView();
   }
-  async function session(k, tp = null, hw = null) {
+
+  // Разбор после ответа: что выбрал ученик, какой ответ верный, решение по шагам и теория по теме.
+  function reviewHtml(q, value, res, k) {
+    const T = P(), lang = X.lang();
+    const pk = o => (o && typeof o === 'object' ? o[lang] ?? o.ru : o);
+    const o = pk(q.o) || [];
+    const ok = res.got === res.max;
+    let pair = '';
+    if (!ok && q.type !== 'p') {
+      const list = v => (Array.isArray(v) ? v : v == null ? [] : [v]).map(n => `${LET[n]}) ${fmtTxt(o[n] ?? '')}`).join('<br>');
+      pair = `<dl class="rv__pair"><div><dt>${T.yours}</dt><dd class="rv__mine">${list(value) || '—'}</dd></div><div><dt>${T.correct}</dt><dd class="rv__right">${list(res.a)}</dd></div></dl>`;
+    }
+    const e = res.e ? pk(res.e) : '';
+    // Решение делим на шаги по «; » и по точкам между предложениями, если шагов несколько.
+    const steps = e ? String(e).split(/(?<=[.;])\s+(?=[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ0-9(])/u).map(x => x.trim()).filter(Boolean) : [];
+    const sol = steps.length > 1 ? `<ol class="rv__steps">${steps.map(x => `<li>${fmtTxt(x)}</li>`).join('')}</ol>` : steps.length ? `<p>${fmtTxt(steps[0])}</p>` : (ok ? '' : `<p class="muted">${T.noSolution}</p>`);
+    const theory = res.tp && hasTheory(k, res.tp) ? `<a class="rv__theory" href="/theory/${k}/${res.tp}" data-link>${T.toTheory} →</a>` : '';
+    return `<div class="ps__res rv ${ok ? 'ok' : res.got ? 'mid' : 'bad'}" role="status"><b class="rv__verdict">${ok ? t().right : res.got ? t().partial : t().wrong}</b>
+      ${pair}${sol ? `<div class="rv__sol"><h3>${T.solution}</h3>${sol}</div>` : ''}
+      ${res.note ? `<div class="ps__note"><b>${esc(X.pick(res.note.topic))}</b><p>${fmtTxt(X.pick(res.note.text))}</p></div>` : ''}${theory}</div>`;
+  }
+
+  async function session(k, tp = null, hw = null, opt = {}) {
     loading();
     const back = hw ? '/me/class' : '/practice';
-    let d; try { d = hw ? await X.api(`/api/hw/${hw}/start`, { method: 'POST' }) : await X.api('/api/practice/start', { method: 'POST', body: { subject: k, topic: tp } }); } catch (x) { X.toast(errText(x)); return hw ? X.go(back) : viewPractice(); }
-    if (!d.items.length) return hw ? X.go(back) : viewPractice();
-    const lang = X.lang();
-    let i = 0, value = null, res = null, right = 0;
-    const draw = () => {
-      const it = d.items[i];
+    await loadTheoryKeys();
+    let d;
+    if (opt.resume) d = { items: opt.resume.items };
+    else try { d = hw ? await X.api(`/api/hw/${hw}/start`, { method: 'POST' }) : await X.api('/api/practice/start', { method: 'POST', body: { subject: k, topic: tp, bookmarks: !!opt.bookmarks } }); } catch (x) { X.toast(errText(x)); return hw ? X.go(back) : viewPractice(); }
+    if (!d.items.length) { X.toast(opt.bookmarks ? P().bmEmpty : X.lang() === 'kk' ? 'Бұл тақырып бойынша сұрақ табылмады.' : 'По этой теме вопросов не нашлось.'); return hw ? X.go(back) : viewPractice(); }
+    const lang = X.lang(), T = P();
+    let i = opt.resume ? opt.resume.i : 0, value = null, res = null, right = opt.resume ? opt.resume.right : 0, busy = false;
+    const marked = new Set();
+    try { (await X.api('/api/bookmarks')).list.forEach(b => marked.add(b.id)); } catch {}
+    const label = hw ? t().hwTitle : opt.bookmarks || opt.resume?.src === 'bm' ? T.bm : T.title;
+    const draw = (anim) => {
+      const it = d.items[i], on = marked.has(it.id);
       X.app.innerHTML = page(`
-        <div class="ps__top"><a href="${back}" data-link class="ps__back">← ${hw ? t().hwTitle : t().prTitle}</a><span class="num muted">${i + 1} / ${d.items.length}</span></div>
-        <div class="tplay__prog ps__prog"><i style="width:${Math.round(i / d.items.length * 100)}%"></i></div>
-        <div class="tplay__card">
-          <p class="ps__kicker">${esc(subj(it.k))} · ${hw ? t().hwTitle : it.mistake ? t().fromMist : t().fresh}</p>
+        <div class="ps__top"><a href="${back}" data-link class="ps__back">← ${hw ? t().hwTitle : T.title}</a><span class="num muted">${i + 1} / ${d.items.length}</span></div>
+        <div class="tplay__prog ps__prog" role="progressbar" aria-valuemin="0" aria-valuemax="${d.items.length}" aria-valuenow="${i}"><i style="width:${Math.round(i / d.items.length * 100)}%"></i></div>
+        <div class="tplay__card${anim ? ' ps__in' : ''}">
+          <div class="ps__head"><p class="ps__kicker">${esc(subj(it.k))} · ${hw ? t().hwTitle : it.mistake ? t().fromMist : label}</p>
+            <button type="button" class="ps__star" id="psStar" aria-pressed="${on}" title="${on ? T.starred : T.star}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>${on ? T.starred : T.star}</span></button></div>
           <div id="psQ">${qHtml(it.q, lang, value, res ? { key: res.a } : {})}</div>
-          ${res ? `<div class="ps__res ${res.got === res.max ? 'ok' : res.got ? 'mid' : 'bad'}"><b>${res.got === res.max ? t().right : res.got ? t().partial : t().wrong}</b>${res.e ? `<p>${fmtTxt(X.pick(res.e))}</p>` : ''}${res.note ? `<div class="ps__note"><b>${esc(X.pick(res.note.topic))}</b><p>${fmtTxt(X.pick(res.note.text))}</p></div>` : ''}</div>` : ''}
-          <div class="tplay__acts">${res ? `<button class="btn" id="psNext">${i + 1 < d.items.length ? t().next : t().finish}</button>` : `<button class="btn" id="psCheck" ${hasAnswer(value) ? '' : 'disabled'}>${t().check}</button>`}</div>
+          ${res ? reviewHtml(it.q, value, res, it.k) : ''}
+          <div class="tplay__acts">${res ? `<button type="button" class="btn" id="psNext">${i + 1 < d.items.length ? t().next : t().finish}</button>` : `<button type="button" class="btn" id="psCheck" ${hasAnswer(value) ? '' : 'disabled'}>${t().check}</button>`}</div>
         </div>`);
       if (!res) $('#psQ').onclick = e => { const v = qClick(it.q, value, e); if (v !== undefined) { value = v; draw(); } };
+      $('#psStar').onclick = async e => {
+        const b = e.currentTarget, want = !marked.has(it.id);
+        b.disabled = true;
+        try { await X.api('/api/bookmarks', { method: 'POST', body: { id: it.id, on: want } }); want ? marked.add(it.id) : marked.delete(it.id); draw(); }
+        catch (x) { X.toast(errText(x)); b.disabled = false; }
+      };
       const c = $('#psCheck');
       if (c) c.onclick = async () => {
-        c.disabled = true;
-        try { res = await X.api('/api/practice/check', { method: 'POST', body: { id: it.id, ord: it.ord, answer: value, hw } }); if (res.got === res.max) right++; draw(); }
-        catch (x) { X.toast(errText(x)); c.disabled = false; }
+        if (busy) return; busy = true; c.disabled = true; c.classList.add('is-busy');
+        try { res = await X.api('/api/practice/check', { method: 'POST', body: { id: it.id, ord: it.ord, answer: value, hw } }); if (res.got === res.max) right++; draw(); $('.rv')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+        catch (x) { X.toast(errText(x)); c.disabled = false; c.classList.remove('is-busy'); }
+        finally { busy = false; }
       };
       const nx = $('#psNext');
-      if (nx) { nx.onclick = () => { i++; value = null; res = null; if (i >= d.items.length) return done(); draw(); window.scrollTo(0, 0); }; nx.focus(); }
+      if (nx) { nx.onclick = () => { i++; value = null; res = null; if (i >= d.items.length) return done(); draw(true); window.scrollTo(0, 0); }; nx.focus({ preventScroll: true }); }
     };
     const done = async () => {
-      X.api('/api/practice/done', { method: 'POST', body: { n: d.items.length, correct: right } }).catch(() => {});
+      X.api('/api/practice/done', { method: 'POST', body: { n: d.items.length, correct: right, hw: hw || undefined } }).catch(() => {});
       X.app.innerHTML = page(`<div class="tbig"><h1>${t().sDone}</h1><div class="tbig__clock num">${right} / ${d.items.length}</div><p class="page__lead">${t().sScore(right, d.items.length)}</p>
-        <div class="tbig__btns">${hw ? `<a class="btn" href="/me/class" data-link>${t().hwBack}</a>` : `<button class="btn" id="psAgain">${t().sAgain}</button><a class="btn btn--ghost" href="/practice" data-link>${t().sList}</a>`}</div></div>`);
+        <div class="tbig__btns">${hw ? `<a class="btn" href="/me/class" data-link>${t().hwBack}</a>` : `<button type="button" class="btn" id="psAgain">${t().sAgain}</button><a class="btn btn--ghost" href="/practice" data-link>${t().sList}</a>`}</div></div>`);
       if (hw) FX.confetti({ count: 60 });
-      const ag = $('#psAgain'); if (ag) ag.onclick = () => session(k, tp);
+      const ag = $('#psAgain'); if (ag) ag.onclick = () => session(k, tp, null, { bookmarks: opt.bookmarks || opt.resume?.src === 'bm' });
     };
     draw();
+  }
+
+  // ---------- пример тренировки без регистрации ----------
+  async function viewTry() {
+    const kk = X.lang() === 'kk';
+    const T = kk ? { title: 'Жаттығу үлгісі', lead: 'Тіркелусіз 5 сұрақ. Әр жауаптан кейін — дұрыс жауап пен шешуі. Нәтиже сақталмайды.', pick: 'Пән', done: 'Үлгі аяқталды', score: (c, n) => `Дұрыс: ${c} / ${n}`,
+      after: 'Аккаунтпен прогресс, қателер тізімі мен бетбелгілер сақталады, сынақ ҰБТ ашылады.', reg: 'Аккаунт ашу', more: 'Тағы 5 сұрақ', load: 'Сұрақтар жүктелмеді.', retry: 'Қайталау' }
+      : { title: 'Пример тренировки', lead: '5 вопросов без регистрации. После каждого ответа — верный вариант и решение. Результат не сохраняется.', pick: 'Предмет', done: 'Пример завершён', score: (c, n) => `Верно ${c} из ${n}`,
+      after: 'С аккаунтом сохраняются прогресс, список ошибок и закладки, открывается пробный ЕНТ.', reg: 'Создать аккаунт', more: 'Ещё 5 вопросов', load: 'Не удалось загрузить вопросы.', retry: 'Повторить' };
+    X.setTitle(T.title);
+    await loadTheoryKeys();
+    const qs = new URLSearchParams(location.search);
+    let k = qs.get('s') || 'math';
+    const run = async () => {
+      loading();
+      let d; try { d = await X.api('/api/demo?s=' + encodeURIComponent(k)); } catch { X.app.innerHTML = page(`<h1>${T.title}</h1><p class="form-error">${T.load}</p><button type="button" class="btn" id="tRetry">${T.retry}</button>`); $('#tRetry').onclick = run; return; }
+      k = d.k;
+      let i = 0, value = null, res = null, right = 0, busy = false;
+      const lang = X.lang();
+      const head = `<h1>${T.title}</h1><p class="page__lead">${T.lead}</p>
+        <label class="field try__pick"><span>${T.pick}</span><select id="trySubj">${d.subjects.map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${esc(subj(x))}</option>`).join('')}</select></label>`;
+      const draw = anim => {
+        const it = d.items[i];
+        X.app.innerHTML = page(`${head}
+          <div class="ps__top"><span class="muted">${esc(subj(it.k))}</span><span class="num muted">${i + 1} / ${d.items.length}</span></div>
+          <div class="tplay__prog ps__prog"><i style="width:${Math.round(i / d.items.length * 100)}%"></i></div>
+          <div class="tplay__card${anim ? ' ps__in' : ''}"><div id="psQ">${qHtml(it.q, lang, value, res ? { key: res.a } : {})}</div>
+            ${res ? reviewHtml(it.q, value, res, it.k) : ''}
+            <div class="tplay__acts">${res ? `<button type="button" class="btn" id="psNext">${i + 1 < d.items.length ? t().next : t().finish}</button>` : `<button type="button" class="btn" id="psCheck" ${hasAnswer(value) ? '' : 'disabled'}>${t().check}</button>`}</div></div>`);
+        $('#trySubj').onchange = e => { k = e.target.value; history.replaceState({}, '', '/try?s=' + k); run(); };
+        if (!res) $('#psQ').onclick = e => { const v = qClick(it.q, value, e); if (v !== undefined) { value = v; draw(); } };
+        const c = $('#psCheck');
+        if (c) c.onclick = async () => {
+          if (busy) return; busy = true; c.disabled = true; c.classList.add('is-busy');
+          try { res = await X.api('/api/demo/check', { method: 'POST', body: { id: it.id, ord: it.ord, answer: value } }); if (res.got === res.max) right++; draw(); $('.rv')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+          catch (x) { X.toast(errText(x)); c.disabled = false; c.classList.remove('is-busy'); } finally { busy = false; }
+        };
+        const nx = $('#psNext');
+        if (nx) nx.onclick = () => { i++; value = null; res = null; if (i >= d.items.length) return fin(); draw(true); window.scrollTo(0, 0); };
+      };
+      const fin = () => {
+        X.app.innerHTML = page(`<div class="tbig"><h1>${T.done}</h1><div class="tbig__clock num">${right} / ${d.items.length}</div><p class="page__lead">${T.score(right, d.items.length)}</p>
+          <p class="muted">${T.after}</p><div class="tbig__btns">${X.me() ? '' : `<a class="btn" href="/login?mode=register" data-link>${T.reg}</a>`}<button type="button" class="btn btn--ghost" id="tryMore">${T.more}</button></div></div>`);
+        $('#tryMore').onclick = run;
+      };
+      draw();
+    };
+    run();
   }
 
   // ---------- кабинет учителя ----------
@@ -572,7 +713,7 @@ window.EDU = (() => {
     loading();
     let d; try { d = await X.api('/api/classes'); } catch { return; }
     X.app.innerHTML = page(`
-      <h1>${t().tTitle}</h1><p class="page__lead">${esc(schoolName(me.school))}, ${esc(X.cityName(me.city))}</p>
+      <h1>${t().tTitle}</h1><p class="page__lead">${esc([schoolName(me.school), X.cityName(me.city)].filter(Boolean).join(', '))}</p>
       <form class="tnew" id="cNew"><label class="field"><span>${t().newClass}</span><input name="name" maxlength="24" placeholder="${t().classNamePh}" required></label><button class="btn">${t().create}</button></form>
       <p class="form-error" id="cErr" role="alert"></p>
       <h2 class="me__h2">${t().classes}</h2>
@@ -598,7 +739,7 @@ window.EDU = (() => {
     const tabs = [['students', t().tabStudents], ['hw', t().hwTab], ['subjects', t().tabSubjects], ['tours', t().tabTours], ['check', t().tabCheck + (flags.length ? ` <span class="badge">${flags.length}</span>` : '')]];
     X.app.innerHTML = page(`
       <p class="ps__top"><a href="/teacher" data-link class="ps__back">← ${t().tTitle}</a></p>
-      <div class="chead"><div><h1>${esc(c.name)}</h1><p class="page__lead">${esc(schoolName(c.school))}, ${esc(X.cityName(c.city))} · ${t().students(d.students.length)}</p></div>
+      <div class="chead"><div><h1>${esc(c.name)}</h1><p class="page__lead">${esc([schoolName(c.school), X.cityName(c.city)].filter(Boolean).join(', '))} · ${t().students(d.students.length)}</p></div>
         <div class="chead__code"><span>${t().code}</span><b class="num">${c.code}</b><button class="btn btn--ghost btn--sm" id="cLink">${t().copyLink}</button></div></div>
       <p class="muted">${t().inviteHint}</p>
       <section class="cgoal"><div class="cgoal__top"><span>${t().teamGoal}</span><button class="linkbtn" id="cGoal">${t().goalEdit}</button></div>
@@ -631,9 +772,19 @@ window.EDU = (() => {
             <td class="r num ${s.progress > 0 ? 'pos-d' : s.progress < 0 ? 'neg-d' : ''}">${s.progress == null ? '—' : (s.progress > 0 ? '+' : '') + s.progress}</td>
             <td class="r">${s.weak ? `${esc(subj(s.weak.k))} <span class="muted num">${s.weak.pct}%</span>` : '—'}</td>
             <td class="r num">${s.activity}</td><td class="r muted">${s.lastAt ? fmtDate(s.lastAt, X.lang()) : '—'}</td>
-            <td class="r"><button class="linkbtn" data-rm="${s.id}" data-nm="${esc(s.name)}">${t().remove}</button></td></tr>`).join('')}</tbody></table></div>
+            <td class="r"><button type="button" class="linkbtn" data-reset="${s.id}">${X.lang() === 'kk' ? 'Кіру коды' : 'Код для входа'}</button> <button type="button" class="linkbtn" data-rm="${s.id}" data-nm="${esc(s.name)}">${t().remove}</button></td></tr>`).join('')}</tbody></table></div>
           <p class="muted tnote">${t().actNote}</p><p style="margin-top:14px"><button class="btn btn--ghost btn--sm" id="cCsv">${t().csv}</button></p>`;
         el.querySelectorAll('.sortbtn').forEach(b => b.onclick = () => { if (sortKey === b.dataset.k) sortDir = -sortDir; else { sortKey = b.dataset.k; sortDir = b.dataset.k === 'name' || b.dataset.k === 'weak' ? 1 : -1; } body(); });
+        // Ученик забыл пароль: учитель получает одноразовый код на сутки и передаёт его ученику.
+        el.querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => {
+          b.disabled = true;
+          try {
+            const r = await X.api(`/api/classes/${id}/members/${b.dataset.reset}/reset`, { method: 'POST' });
+            const kk = X.lang() === 'kk';
+            await confirmDlg(kk ? `@${r.username} үшін код: ${r.code}. Оқушы оны «Құпиясөзді ұмыттыңыз ба?» бетінде енгізеді. Код 24 сағат жарамды, бір рет қолданылады.` : `Код для @${r.username}: ${r.code}. Ученик вводит его на странице «Забыли пароль?». Код действует 24 часа и подходит один раз.`, 'OK');
+          } catch (x) { X.toast(errText(x)); }
+          b.disabled = false;
+        });
         el.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { if (await confirmDlg(t().removeAsk(b.dataset.nm), t().remove)) { await X.api(`/api/classes/${id}/members/${b.dataset.rm}`, { method: 'DELETE' }).catch(() => {}); viewClassT(id); } });
         $('#cCsv').onclick = () => {
           const head = [t().thStudent, 'login', t().thMocks, t().thBest, t().thLast, t().thProg, t().thWeak, t().thAct, t().thSeen];
@@ -716,7 +867,7 @@ window.EDU = (() => {
     const c = d.class, pct = Math.min(100, Math.round(d.goal.done / Math.max(1, d.goal.target) * 100));
     const hw = (await X.api('/api/hw').catch(() => ({ list: [] }))).list;
     const hwHtml = hw.length ? `<h2 class="me__h2">${t().hwTitle}</h2><div class="hw-list">${hw.map(h => { const late = !h.finished && new Date(h.due + 'T23:59:59+05:00') < Date.now(); return `<div class="hw-row${h.finished ? ' is-done' : ''}${late ? ' is-late' : ''}"><div><b>${esc(subj(h.subject))}${h.topicName ? ' · ' + esc(X.pick(h.topicName)) : ''}</b><span class="muted">${t().hwUntil} ${fmtDate(h.due + 'T12:00:00Z', X.lang())} · ${h.done} / ${h.n}${h.done ? ` · ${Math.round(h.right / h.done * 100)}%` : ''}</span></div>${h.finished ? `<span class="tag tag--ok">${t().hwFinished}</span>` : `<button class="btn btn--sm" data-hw="${h.id}" data-hk="${h.subject}">${h.done ? t().hwCont : t().hwStart}</button>`}</div>`; }).join('')}</div>` : '';
-    return `<section class="cmine"><div class="cmine__top"><div><h2>${esc(c.name)}</h2><p class="muted">${esc(schoolName(c.school))}, ${esc(X.cityName(c.city))} · ${t().teacherLbl}: ${esc(c.teacher)}</p></div><span class="tag">${t().code} ${c.code}</span></div>
+    return `<section class="cmine"><div class="cmine__top"><div><h2>${esc(c.name)}</h2><p class="muted">${esc([schoolName(c.school), X.cityName(c.city)].filter(Boolean).join(', '))} · ${t().teacherLbl}: ${esc(c.teacher)}</p></div><span class="tag">${t().code} ${c.code}</span></div>
       <div class="cgoal"><div class="cgoal__top"><span>${t().teamGoal}</span></div><div class="goal__bar"><i style="width:${pct}%"></i></div><p class="goal__note">${t().teamGoalText(d.goal.done, d.goal.target)}</p></div></section>
       ${hwHtml}
       ${d.tours.length ? `<h2 class="me__h2">${t().classTours}</h2><div class="tlist">${d.tours.map(x => tourCard(x)).join('')}</div>` : ''}
@@ -740,7 +891,7 @@ window.EDU = (() => {
     X.setTitle(t().joinPage); loading();
     let d; try { d = await X.api(`/api/class/lookup/${encodeURIComponent(code)}`); } catch (x) { X.app.innerHTML = page(`<h1>${errText(x)}</h1><p style="margin-top:20px"><a class="btn" href="/me/class" data-link>${t().cTitle}</a></p>`); return; }
     const c = d.class, me = X.me();
-    X.app.innerHTML = page(`<div class="tbig"><p class="muted">${t().joinAsk}</p><h1>${esc(c.name)}</h1><p class="page__lead">${esc(schoolName(c.school))}, ${esc(X.cityName(c.city))}<br>${t().teacherLbl}: ${esc(c.teacher)}</p>
+    X.app.innerHTML = page(`<div class="tbig"><p class="muted">${t().joinAsk}</p><h1>${esc(c.name)}</h1><p class="page__lead">${esc([schoolName(c.school), X.cityName(c.city)].filter(Boolean).join(', '))}<br>${t().teacherLbl}: ${esc(c.teacher)}</p>
       ${me.role === 'teacher' ? `<p class="form-error">${t().err.teacherJoin}</p>` : `<button class="btn btn--lg" id="jYes">${t().joinBtn}</button>`}<p class="form-error" id="jErr"></p></div>`);
     const y = $('#jYes');
     if (y) y.onclick = async () => { try { const r = await X.api('/api/class/join', { method: 'POST', body: { code } }); X.setMe(r.user); X.toast(t().joined); X.go('/me/class'); } catch (x) { $('#jErr').textContent = errText(x); } };
@@ -822,6 +973,7 @@ window.EDU = (() => {
   }
 
   return {
+    tryView: ctx => { X = ctx; return viewTry(); },
     checkAwards: ctx => { X = ctx; return checkAwards(); },
     homeBlock: (ctx, el) => { X = ctx; return homeBlock(el); },
     // Вкладки профиля: «Класс» и «Достижения» (оболочку даёт ACC).

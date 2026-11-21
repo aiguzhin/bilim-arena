@@ -157,14 +157,14 @@
   try { const rf = new URLSearchParams(location.search).get('ref'); if (rf && /^[a-z0-9_.]{3,20}$/i.test(rf)) localStorage.setItem('ba_ref', rf.toLowerCase()); } catch {}
   const refOf = () => { try { return localStorage.getItem('ba_ref') || undefined; } catch { return undefined; } };
   // Шапка: подсвечиваем раздел, в котором находится человек, и прячем ссылки, которым не хватает места
-  // (порядок: сначала турниры, потом рейтинг, игры, вузы, пробный ЕНТ — они остаются в меню).
-  const NAV = [['.nav__ent', p => p.startsWith('/ent')], ['.nav__rating', p => p === '/rating'], ['.nav__tours', p => p.startsWith('/tournaments') || p.startsWith('/t/')],
-    ['.nav__games', p => p.startsWith('/games')], ['.nav__unis', p => p.startsWith('/unis')], ['#chatBtn', p => p.startsWith('/chat')], ['#friendsBtn', p => p.startsWith('/friends')]];
+  // (порядок: сначала вузы, потом игры, теория, пробный ЕНТ, тренировка — все они есть в меню).
+  const NAV = [['.nav__practice', p => p === '/practice'], ['.nav__ent', p => p.startsWith('/ent')], ['.nav__theory', p => p.startsWith('/theory')],
+    ['.nav__games', p => p.startsWith('/games') || p === '/play'], ['.nav__unis', p => p.startsWith('/unis')], ['#chatBtn', p => p.startsWith('/chat')], ['#friendsBtn', p => p.startsWith('/friends')]];
   function markNav(path) {
     for (const [sel, ok] of NAV) { const a = document.querySelector('#mainNav ' + sel); if (!a) continue; const on = ok(path); a.classList.toggle('is-active', on); on ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); }
     fitNav();
   }
-  const DROP = ['.nav__tours', '.nav__rating', '.nav__games', '.nav__unis', '.nav__ent'];
+  const DROP = ['.nav__unis', '.nav__games', '.nav__theory', '.nav__ent', '.nav__practice'];
   function fitNav() {
     const inner = document.querySelector('.top__in'), logo = inner?.querySelector('.logo'), nav = document.getElementById('mainNav');
     if (!inner || !nav) return;
@@ -184,7 +184,7 @@
   async function route() {
     reset();
     const path = location.pathname;
-    const tab = path === '/' ? 'home' : path.startsWith('/ent') ? 'ent' : path === '/play' || path.startsWith('/b/') ? 'play' : path.startsWith('/tournaments') || path.startsWith('/t/') ? 'tours' : path === '/rating' ? 'rating' : '';
+    const tab = path === '/' ? 'home' : path.startsWith('/ent') ? 'ent' : path === '/practice' ? 'practice' : path === '/games' || path === '/play' || path.startsWith('/b/') ? 'games' : path === '/me' || path.startsWith('/me/') || path.startsWith('/settings') ? 'me' : '';
     document.querySelectorAll('#tabbar [data-tab]').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === tab));
     markNav(path);
     window.scrollTo(0, 0);
@@ -194,14 +194,15 @@
       try { const r = await api('/api/me'); me = r.user; useSettings(me.settings); renderChip(); socket.connect(); SOC.refreshBadge(); CHAT.refreshBadge(); } catch {}
     }
     if (path === '/privacy') return viewPrivacy();
-    if (path === '/login') return viewAuth(true);
+    if (path === '/login' || path === '/register') return me && path === '/register' ? go('/') : viewAuth(path === '/login');
+    if (path === '/forgot') return viewForgot();
+    if (path === '/try') return EDU.tryView(eduCtx);
     if (path === '/unis' || path.startsWith('/unis/')) return UNI.view(path);
     if (path === '/theory' || path.startsWith('/theory/')) return THEORY.view(path);
     if (path === '/admin') return ADMIN.view();
     if (path.startsWith('/parent/')) return PLAN.view(path);
     if (path === '/about') return viewAbout();
-    if (!me) return viewAuth();
-    if (me.needsProfile) return viewRequired();
+    if (!me) return path === '/' ? viewWelcome() : viewAuth();
     if (path === '/friends') return SOC.view();
     if (path === '/games') return GAMES.view(path);
     if (path === '/plan') return PLAN.view(path);
@@ -257,50 +258,96 @@
 
   // ---------- главная ----------
   // Полоса «Сегодня»: серия дней, норма на сегодня и цель — см. plan.js.
-  const homeToday = () => { const box = document.getElementById('homeToday'); if (box) PLAN.home(box); };
 
+  // Главная для вошедшего ученика: продолжить, четыре понятных действия, что повторить, вопрос дня.
+  const HT = () => lang === 'kk' ? {
+    hello: n => `Сәлем, ${n}!`, lead: 'Бүгін немен айналысамыз?',
+    cont: 'Жалғастыру', contEnt: 'Сынақ ҰБТ', contEntLeft: m => `аяқталуына ${m} мин қалды`, contPs: (i, n) => `${i} / ${n} сұрақ`, contBm: 'Бетбелгілер',
+    a1: 'Пән мен тақырып таңдау', a1p: '10 сұрақтан жаттығу, әр жауаптан кейін талдау',
+    a2: 'Сынақ ҰБТ', a2p: '120 тапсырма, 4 сағат, 140 балл — ҰБТ форматында',
+    a3: 'Қателерді талдау', a3p: n => n ? `${n} тапсырма түзетуді күтіп тұр` : 'Сынақ ҰБТ-дан кейін қателер осында жиналады',
+    a4: 'Менің прогресім', a4p: 'Балдар, пәндер мен тақырыптар бойынша дәлдік',
+    rec: 'Қайталауға кеңес', recLead: 'Сіздің жауаптарыңыз бойынша — дұрыс жауабы 75%-дан аз тақырыптар.', recEmpty: 'Кеңес беру үшін жауаптар жеткіліксіз. Бірнеше жаттығу немесе сынақ ҰБТ тапсырыңыз.',
+    train: 'Жаттығу', acc: (p, n) => `дұрыс ${p}% · ${n} жауап`, more: 'Сайтта тағы', all: 'Барлық тақырыптар →'
+  } : {
+    hello: n => `Привет, ${n}!`, lead: 'Чем займёмся сегодня?',
+    cont: 'Продолжить', contEnt: 'Пробный ЕНТ', contEntLeft: m => `до конца ${m} мин`, contPs: (i, n) => `${i} из ${n} вопросов`, contBm: 'Закладки',
+    a1: 'Выбрать предмет и тему', a1p: 'Тренировка по 10 вопросов с разбором после каждого ответа',
+    a2: 'Пробный ЕНТ', a2p: '120 заданий, 4 часа, 140 баллов — в формате ЕНТ',
+    a3: 'Разобрать ошибки', a3p: n => n ? `${n} заданий ждут исправления` : 'После пробного ЕНТ здесь соберутся ошибки',
+    a4: 'Мой прогресс', a4p: 'Баллы, точность по предметам и темам',
+    rec: 'Стоит повторить', recLead: 'По вашим ответам — темы, где меньше 75% верных.', recEmpty: 'Пока мало ответов, чтобы что-то советовать. Пройдите пару тренировок или пробный ЕНТ.',
+    train: 'Тренировать', acc: (p, n) => `верно ${p}% · ответов: ${n}`, more: 'Ещё на сайте', all: 'Все темы →'
+  };
   function viewHome() {
     setTitle();
+    if (me?.role === 'teacher') return viewHomeTeacher();
+    const T = HT();
+    const act = (href, ico, h, p, id = '') => `<a class="start__a" href="${href}" data-link ${id ? `id="${id}"` : ''}><i>${toolIcon(ico)}</i><b>${h}</b><span>${p}</span></a>`;
     app.innerHTML = `
-    <section class="hero">
-      <div class="wrap hero__grid">
-        <div>
-          <h1>${L.heroTitle}</h1>
-          <p class="hero__lead">${L.heroLead}</p>
-          <div class="hero__cta">
-            <a href="/ent" data-link class="btn">${L.navEnt}</a>
-            <a href="/play" data-link class="btn btn--ghost">${L.heroDuel}</a>
-          </div>
+    <section class="home">
+      <div class="wrap">
+        <h1 class="home__h">${esc(T.hello(me.name))}</h1>
+        <p class="home__lead">${T.lead}</p>
+        <div id="homeCont"></div>
+        <div class="start">
+          ${act('/practice#subjects', 'practice', T.a1, T.a1p)}
+          ${act('/ent', 'ent', T.a2, T.a2p)}
+          ${act('/practice', 'mist', T.a3, T.a3p(0), 'homeMist')}
+          ${act('/plan', 'rating', T.a4, T.a4p)}
         </div>
-        <div class="board board--live" id="liveBoard" aria-live="polite"><div class="board__head"><span class="board__live"><i></i>…</span></div><div class="board__empty"></div></div>
       </div>
     </section>
-
-    <section class="today" id="homeToday" hidden></section>
+    <section class="block" id="homeRec"><div class="wrap"><div class="block__head"><h2>${T.rec}</h2><a href="/practice#subjects" data-link class="btn btn--ghost btn--sm">${T.all}</a></div><div id="homeRecBody">${SKEL(2)}</div></div></section>
     <section class="pwa-wrap" id="homePush" hidden></section>
     <section class="block block--daily" id="homeDaily" hidden></section>
     <section class="block block--tour" id="homeTour" hidden></section>
-
     <section class="block">
       <div class="wrap">
-        <div class="block__head"><h2>${lang === 'kk' ? 'Дайындық құралдары' : 'Всё для подготовки'}</h2></div>
-        <div class="tools">${homeTools().map(([href, ico, h, p]) => `<a class="tool" href="${href}" data-link><i>${toolIcon(ico)}</i><b>${h}</b><span>${p}</span></a>`).join('')}</div>
+        <div class="block__head"><h2>${T.more}</h2></div>
+        <div class="tools tools--sm">${homeTools().map(([href, ico, h, p]) => `<a class="tool" href="${href}" data-link><i>${toolIcon(ico)}</i><b>${h}</b><span>${p}</span></a>`).join('')}</div>
       </div>
     </section>
-
-    <section class="block block--field">
-      <div class="wrap">
-        <div class="block__head"><h2>${L.topSchools}</h2><a href="/rating" data-link class="btn btn--ghost btn--sm">${L.allRating}</a></div>
-        <div id="topSchools"></div>
-      </div>
-    </section>
-
     ${footer()}`;
-    if (me) { homeToday(); dailyQ(); PWA.banner(document.getElementById('homePush')); }
-
-    loadTop();
+    homeContinue(); homeRec(); dailyQ(); PWA.banner(document.getElementById('homePush'));
     EDU.homeBlock(eduCtx, $('#homeTour'));
-    liveBoard();
+    EDU.checkAwards(eduCtx);
+  }
+  async function homeContinue() {
+    const box = $('#homeCont'), T = HT();
+    const [e, r] = await Promise.all([api('/api/ent/active').catch(() => ({})), api('/api/practice/resume').catch(() => ({}))]);
+    if (!document.body.contains(box)) return;
+    let h = '';
+    if (e.id) {
+      const left = Math.max(0, Math.round((e.endsAt - e.now) / 60000));
+      h = `<a class="pcont" href="/ent/${e.id}" data-link><span class="pcont__k">${T.cont}</span><b>${T.contEnt}${e.combo ? ' · ' + esc(topicName('combo:' + e.combo)) : ''}</b><span class="muted">${T.contEntLeft(left)}</span><em>${T.cont} →</em></a>`;
+    } else if (r.session) {
+      const s = r.session;
+      h = `<a class="pcont" href="/practice" data-link id="homeResume"><span class="pcont__k">${T.cont}</span><b>${esc(s.src === 'bm' ? T.contBm : s.k ? pick(meta.subjects[s.k]) || s.k : T.a3)}${s.tpName ? ' · ' + esc(pick(s.tpName)) : ''}</b><span class="muted">${T.contPs(s.i, s.items.length)}</span><em>${T.cont} →</em></a>`;
+    }
+    box.innerHTML = h;
+  }
+  async function homeRec() {
+    const T = HT();
+    let d; try { d = await api('/api/practice'); } catch { $('#homeRec')?.remove(); return; }
+    const body = $('#homeRecBody'); if (!body) return;
+    const m = $('#homeMist span'); if (m) m.textContent = T.a3p(d.total);
+    const w = (d.weakTopics || []).slice(0, 3);
+    body.innerHTML = w.length ? `<ul class="prlist">${w.map(x => `<li class="prow"><div class="prow__name"><b>${esc(pick(x.name))}</b><span class="muted">${esc(pick(meta.subjects[x.s]) || x.s)} · ${T.acc(x.pct, x.answered)}</span></div><div class="acc__bar"><i style="width:${x.pct}%" class="${x.pct < 40 ? 'low' : x.pct < 70 ? 'mid' : 'high'}"></i></div><a class="btn btn--sm" href="/practice?s=${x.s}&tp=${x.k}" data-link>${T.train}</a></li>`).join('')}</ul>`
+      : `<p class="muted">${T.recEmpty}</p>`;
+  }
+  // Учителю на главной — его классы и инструменты.
+  function viewHomeTeacher() {
+    const kk = lang === 'kk';
+    app.innerHTML = `<section class="home"><div class="wrap"><h1 class="home__h">${esc(HT().hello(me.name))}</h1>
+      <div class="start">
+        <a class="start__a" href="/teacher" data-link><i>${toolIcon('class')}</i><b>${kk ? 'Мұғалім кабинеті' : 'Кабинет учителя'}</b><span>${kk ? 'Сыныптар, үй тапсырмасы, нәтижелер' : 'Классы, домашние задания, результаты'}</span></a>
+        <a class="start__a" href="/tournaments" data-link><i>${toolIcon('tour')}</i><b>${kk ? 'Турнирлер' : 'Турниры'}</b><span>${kk ? 'Сынып немесе мектеп ішінде жарыс' : 'Соревнования класса или школы'}</span></a>
+        <a class="start__a" href="/theory" data-link><i>${toolIcon('practice')}</i><b>${kk ? 'Теория' : 'Теория'}</b><span>${kk ? 'Тақырыптар мен шешілген мысалдар' : 'Темы и разобранные задания'}</span></a>
+        <a class="start__a" href="/ent" data-link><i>${toolIcon('ent')}</i><b>${L.navEnt}</b><span>${kk ? 'Өзіңіз тапсырып көріңіз' : 'Пройдите сами, чтобы знать формат'}</span></a>
+      </div></div></section>
+      <section class="block block--tour" id="homeTour" hidden></section>${footer()}`;
+    EDU.homeBlock(eduCtx, $('#homeTour'));
   }
 
   const TOOL_ICONS = {
@@ -311,16 +358,15 @@
     games: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',
     tour: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4v2a3 3 0 0 0 4 3M16 6h4v2a3 3 0 0 1-4 3M12 13v4M8 21h8M10 17h4v4h-4z"/>',
     unis: '<path d="M3 9 12 4l9 5-9 5z"/><path d="M7 11v5c3 2 7 2 10 0v-5M21 9v6"/>',
-    rating: '<path d="M6 20V10M12 20V4M18 20v-7"/>'
+    rating: '<path d="M6 20V10M12 20V4M18 20v-7"/>',
+    mist: '<path d="M4 4h16v12H8l-4 4z"/><path d="M10 8l4 4M14 8l-4 4"/>'
   };
   const toolIcon = k => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TOOL_ICONS[k]}</svg>`;
   const homeTools = () => lang === 'kk' ? [
-    ['/ent', 'ent', 'Сынақ ҰБТ', 'Нақты емтихан форматы'], ['/theory', 'practice', 'Теория және жаттығу', 'Ережелер, формулалар, әлсіз тақырыптар'],
     ['/play?mode=duel', 'duel', 'Досыңмен баттл', 'Сілтеме арқылы бірге-бір'], (me?.role === 'teacher' ? ['/teacher', 'class', 'Мұғалім кабинеті', 'Сыныптар мен жарыстар'] : ['/me/class', 'class', 'Менің сыныбым', 'Сыныптастар мен мұғалім жарыстары']),
     ['/games', 'games', 'Мини-ойындар', 'Блиц, Аман қалу, Дұрыс па'], ['/tournaments', 'tour', 'Турнирлер', 'Мектептер мен сыныптар үшін'],
     ['/unis', 'unis', 'ЖОО және грант', 'Шекті және өту балдары'], ['/rating', 'rating', 'Рейтинг', 'Мектептер мен оқушылар']
   ] : [
-    ['/ent', 'ent', 'Пробный ЕНТ', 'Как на настоящем экзамене'], ['/theory', 'practice', 'Теория и тренировка', 'Правила, формулы, слабые темы'],
     ['/play?mode=duel', 'duel', 'Баттл с другом', 'Один на один по ссылке'], (me?.role === 'teacher' ? ['/teacher', 'class', 'Кабинет учителя', 'Классы и соревнования'] : ['/me/class', 'class', 'Мой класс', 'Одноклассники и соревнования учителя']),
     ['/games', 'games', 'Мини-игры', 'Блиц, Выживание, Верно или нет'], ['/tournaments', 'tour', 'Турниры', 'Для школ и классов'],
     ['/unis', 'unis', 'Вузы и гранты', 'Пороговые и проходные баллы'], ['/rating', 'rating', 'Рейтинг', 'Школы и ученики']
@@ -352,58 +398,19 @@
     render(); box.hidden = false;
   }
 
+  // Подвал: ссылки и переключатель темы (доступен и без входа).
   function footer() {
-    return `<footer class="foot"><div class="wrap foot__in"><span>© ${new Date().getFullYear()} Bilim Arena · <a href="/theory" data-link>${lang === 'kk' ? 'ҰБТ теориясы' : 'Теория ЕНТ'}</a> · <a href="/about" data-link>${L.navAbout}</a> · <a href="/privacy" data-link>${L.privTitle}</a></span></div></footer>`;
+    const th = document.documentElement.dataset.theme || 'system', A = L.acc;
+    return `<footer class="foot"><div class="wrap foot__in"><span>© ${new Date().getFullYear()} Bilim Arena · <a href="/theory" data-link>${lang === 'kk' ? 'ҰБТ теориясы' : 'Теория ЕНТ'}</a> · <a href="/about" data-link>${L.navAbout}</a> · <a href="/privacy" data-link>${L.privTitle}</a></span>
+      <div class="seg3 foot__theme" role="group" aria-label="${A.quickTheme}">${[['light', A.themeLight], ['dark', A.themeDark], ['system', A.themeSystem]].map(([v, n]) => `<button type="button" data-ftheme="${v}" aria-pressed="${th === v}">${n}</button>`).join('')}</div></div></footer>`;
   }
-
-  async function loadTop() {
-    const box = $('#topSchools');
-    try {
-      const d = await fetch('/api/leaders').then(r => r.json());
-      if (!d.schools?.length) { box.innerHTML = `<div class="empty">${L.topEmpty}<br><a href="/play" data-link class="btn">${L.playFirst}</a></div>`; return; }
-      box.innerHTML = schoolTable(d.schools.slice(0, 5));
-    } catch { box.innerHTML = `<div class="empty">${L.loadFail}</div>`; }
-  }
-
-  // Настоящие баттлы на главной: что идёт прямо сейчас, иначе — последние сыгранные.
-  function liveBoard() {
-    const T = lang === 'kk'
-      ? { now: 'Қазір жүріп жатыр', last: 'Соңғы баттлдар', arena: 'Арена', q: (i, n) => `Сұрақ ${i} / ${n}`, more: n => `Тағы ${n} баттл жүріп жатыр`, ago: m => m < 1 ? 'жаңа ғана' : m < 60 ? `${m} мин бұрын` : m < 1440 ? `${Math.round(m / 60)} сағ бұрын` : `${Math.round(m / 1440)} күн бұрын`, none: 'Қазір ешкім ойнап жатқан жоқ. Бірінші баттлды бастаңыз — қарсылас сілтеме арқылы қосылады.', play: 'Ойнау', online: n => `Сайтта қазір: ${n}`, teamA: 'А командасы', teamB: 'Б командасы', win: 'жеңіс' }
-      : { now: 'Идёт сейчас', last: 'Последние баттлы', arena: 'Арена', q: (i, n) => `Вопрос ${i} из ${n}`, more: n => `Ещё ${n} баттл(а) идут`, ago: m => m < 1 ? 'только что' : m < 60 ? `${m} мин назад` : m < 1440 ? `${Math.round(m / 60)} ч назад` : `${Math.round(m / 1440)} дн. назад`, none: 'Сейчас никто не играет. Начните первый баттл — соперник подключится по ссылке.', play: 'Играть', online: n => `Сейчас на сайте: ${n}`, teamA: 'Команда А', teamB: 'Команда Б', win: 'победа' };
-    let alive = true, prev = '';
-    cleanup.push(() => { alive = false; });
-    const side = (p, r) => p ? `<div class="side${r ? ' side--r' : ''}"><div class="side__who">${ACC.avatar(p, 'sm')}<div><div class="side__name">${esc(p.name)}</div><div class="side__school">${esc([schoolName(p.school), cityName(p.city)].filter(Boolean).join(', '))}</div></div></div></div>` : '<div class="side"></div>';
-    const duel = (g, final) => {
-      if (g.mode === 'class' && g.teams) return `<div class="board__score"><div class="side"><div class="side__name">${T.teamA}</div><div class="side__school">${g.teams.A.players}</div></div><div class="score"><span>${g.teams.A.avg}</span><span>:</span><span>${g.teams.B.avg}</span></div><div class="side side--r"><div class="side__name">${T.teamB}</div><div class="side__school">${g.teams.B.players}</div></div></div>`;
-      const [a, b] = g.players;
-      return `<div class="board__score">${side(a)}<div class="score${final ? ' score--final' : ''}"><span>${a?.score ?? 0}</span><span>:</span><span>${b?.score ?? 0}</span></div>${side(b, true)}</div>`;
-    };
-    const subj = g => esc(g.subject ? pick(g.subject) : '');
-    const draw = d => {
-      const box = $('#liveBoard'); if (!box) return;
-      let html;
-      if (d.live.length) {
-        const g = d.live[0];
-        html = `<div class="board__head"><span class="board__live"><i></i>${T.now}</span><span>${subj(g)}</span></div>${duel(g)}
-          <div class="board__q"><div class="board__meta"><span>${T.q(Math.min(g.i + 1, g.total), g.total)}</span><span>${g.players.length > 2 ? `+${g.players.length - 2}` : ''}</span></div>
-          <div class="board__steps">${Array.from({ length: g.total }, (_, k) => `<i class="${k < g.i ? 'done' : k === g.i ? 'cur' : ''}"></i>`).join('')}</div>
-          ${d.live.length > 1 ? `<p class="board__more">${T.more(d.live.length - 1)}</p>` : ''}</div>`;
-      } else if (d.recent.length) {
-        const g = d.recent[0], ago = T.ago(Math.round((Date.now() - new Date(g.at)) / 60000));
-        html = `<div class="board__head"><span class="board__live board__live--off"><i></i>${T.last}</span><span>${ago}</span></div>${duel(g, true)}
-          <div class="board__q board__q--list">${d.recent.slice(1, 4).map(r => `<div class="board__row"><span>${esc(r.players[0]?.name || '')}</span><b class="num">${r.players[0]?.score ?? 0} : ${r.players[1]?.score ?? 0}</b><span>${esc(r.players[1]?.name || '')}</span></div>`).join('') || `<p class="board__more">${subj(g)}</p>`}</div>`;
-      } else {
-        html = `<div class="board__head"><span class="board__live board__live--off"><i></i>${T.arena}</span><span>${T.online(d.online)}</span></div><div class="board__empty"><p>${T.none}</p><a href="/play" data-link class="btn btn--light">${T.play}</a></div>`;
-      }
-      if (html !== prev) { box.innerHTML = html; prev = html; }
-    };
-    const load = async () => {
-      if (!alive) return;
-      if (!document.hidden) { try { draw(await fetch('/api/arena/live').then(r => r.json())); } catch {} }
-      setTimeout(load, 4000);
-    };
-    load();
-  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-ftheme]'); if (!b) return;
+    const v = b.dataset.ftheme;
+    ACC.applySettings({ theme: v });
+    document.querySelectorAll('[data-ftheme]').forEach(x => x.setAttribute('aria-pressed', x.dataset.ftheme === v));
+    if (me) api('/api/me/settings', { method: 'PUT', body: { theme: v } }).then(r => { me = { ...me, ...r.user }; }).catch(() => {});
+  });
 
   // ---------- выбор языка сдачи ----------
   function chooseLang() {
@@ -947,11 +954,8 @@
         <label class="field"><span>${L.fUsername}</span><input name="username" maxlength="20" autocapitalize="none" spellcheck="false" value="${esc(uname)}"><small>${L.fUsernameHint}</small></label>
         <div class="field"><span>${lang === 'kk' ? 'Мен' : 'Я'}</span><div class="rolepick"><label><input type="radio" name="role" value="student" checked><span>${lang === 'kk' ? 'Оқушымын' : 'Ученик'}</span></label><label><input type="radio" name="role" value="teacher"><span>${lang === 'kk' ? 'Мұғаліммін' : 'Учитель'}</span></label></div><small class="rolepick__hint" hidden>${lang === 'kk' ? 'Мұғалім сынып ашып, оқушыларды кодпен қосады, жарыс өткізеді және әр оқушының нәтижесін көреді.' : 'Учитель открывает класс, приглашает учеников по коду, проводит соревнования и видит результаты каждого.'}</small></div>
             <label class="field"><span>${L.fName}</span><input name="name" maxlength="24" value="${esc(name)}" placeholder="${L.fNamePh}"></label>
-            <label class="field"><span>${L.fBirth}</span><input name="birth" type="date" min="1926-01-01" max="${new Date(Date.now() - 10 * 365.25 * 864e5).toISOString().slice(0, 10)}"></label>
-            <label class="field"><span>${L.fPhone}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __"><small>${L.fPhoneHint}</small></label>
-        <label class="field"><span>${L.fCity}</span><select name="city">${$('#citySelect').innerHTML}</select></label>
-        <label class="field"><span>${L.fSchool}</span><input name="school" maxlength="60" placeholder="${L.fSchoolPh}"></label>
-        <label class="check"><input type="checkbox" name="consent"> <span>${L.consent}</span></label>
+        ${optSchool()}
+        <label class="check"><input type="checkbox" name="consent"> <span>${AT().consent}</span></label>
         <p class="form-error" id="gError" role="alert"></p>
         <button class="btn btn--block" id="gBtn">${L.gFinish}</button>
       </form>
@@ -963,7 +967,7 @@
       e.preventDefault();
       $('#gBtn').disabled = true; $('#gError').textContent = '';
       try {
-        const r = await api('/api/google/complete', { method: 'POST', body: { pending, ref: refOf(), username: f.username.value, name: f.name.value, birth: f.birth.value, phone: f.phone.value, city: f.city.value, school: f.school.value, consent: f.consent.checked } });
+        const r = await api('/api/google/complete', { method: 'POST', body: { pending, ref: refOf(), username: f.username.value, name: f.name.value, city: f.city.value, school: f.school.value, consent: f.consent.checked } });
         signIn(r.token, r.user);
         if (f.role.value === 'teacher') return becomeTeacher();
         route();
@@ -972,7 +976,7 @@
         $('#gError').textContent = L.err[x.code] || L.err.server; $('#gBtn').disabled = false;
       }
     };
-    (f.username.value ? f.name.value ? f.birth : f.name : f.username).focus();
+    (f.username.value ? f.name.value ? f.city : f.name : f.username).focus();
   }
 
   // Регистрация учителем: ставим роль и сразу открываем кабинет учителя.
@@ -983,48 +987,42 @@
   }
   const roleHint = root => root.querySelectorAll('input[name=role]').forEach(i => i.addEventListener('change', () => { const h = root.querySelector('.rolepick__hint'); if (h) h.hidden = root.querySelector('input[name=role]:checked').value !== 'teacher'; }));
 
-  // Обязательные данные профиля: если их нет (аккаунт создан раньше), без них дальше не пускаем.
-  function viewRequired() {
-    setTitle(L.reqTitle);
-    app.innerHTML = `
-    <div class="page"><div class="wrap narrow" style="max-width:480px">
-      <h1>${L.reqTitle}</h1>
-      <p class="page__lead">${L.reqLead}</p>
-      <form id="rForm" class="auth__form panel" style="margin-top:24px" novalidate>
-        ${me.canRename ? `<label class="field"><span>${L.fUsername}</span><input name="username" maxlength="20" autocapitalize="none" spellcheck="false" value="${esc(me.username)}"><small>${L.fUsernameHint}</small></label>` : ''}
-            <label class="field"><span>${L.fBirth}</span><input name="birth" type="date" min="1926-01-01" max="${new Date(Date.now() - 10 * 365.25 * 864e5).toISOString().slice(0, 10)}"></label>
-            <label class="field"><span>${L.fPhone}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __"><small>${L.fPhoneHint}</small></label>
-        <p class="form-error" id="rError" role="alert"></p>
-        <button class="btn btn--block" id="rBtn">${L.save}</button>
-        <button type="button" class="linkbtn" id="rOut" style="justify-self:center">${L.logout}</button>
-      </form>
-    </div></div>`;
-    const f = $('#rForm').elements;
-    $('#rOut').onclick = async () => { try { await api('/api/logout', { method: 'POST' }); } catch {} signOut(); };
-    $('#rForm').onsubmit = async e => {
-      e.preventDefault();
-      $('#rBtn').disabled = true; $('#rError').textContent = '';
-      try {
-        const r = await api('/api/me/required', { method: 'POST', body: { username: f.username?.value, birth: f.birth.value, phone: f.phone.value } });
-        me = { ...me, ...r.user }; rememberAccount(getToken(), me); renderChip(); route();
-      } catch (x) { $('#rError').textContent = L.err[x.code] || L.err.server; $('#rBtn').disabled = false; }
-    };
-    (f.username || f.birth).focus();
-  }
-
   // ---------- вход и регистрация ----------
+  const AT = () => lang === 'kk' ? {
+    userHint: 'Латын әріптері, сандар, «_» және «.», 3–20 таңба', passHint: 'Кемінде 6 таңба', show: 'Көрсету', hide: 'Жасыру',
+    nameHint: 'Басқа оқушыларға көрінеді', optTitle: 'Мектеп пен қала — қаласаңыз',
+    optText: 'Мектеп рейтингі, мектеп чаты мен мектеп турнирлері үшін керек. Кейін профильде толтыруға болады.',
+    consent: 'Атым мен мектебімді оқушылар рейтингінде көрсету (баптауларда өзгертуге болады)',
+    forgot: 'Құпиясөзді ұмыттыңыз ба?', guestNote: 'Бұл бөлім кіргеннен кейін ашылады.',
+    freeT: 'Тіркелусіз', free: ['Тақырыптар бойынша теория', 'Жаттығу үлгісі — 5 сұрақ', 'ЖОО мен гранттар'], accT: 'Аккаунтпен', acc: ['Сынақ ҰБТ мен нәтижелер', 'Тақырып бойынша жаттығу және қателер тізімі', 'Бетбелгілер, прогресс, сынып пен ойындар'], tryBtn: 'Тіркелусіз көру'
+  } : {
+    userHint: 'Латиница, цифры, «_» и «.», от 3 до 20 символов', passHint: 'Не короче 6 символов', show: 'Показать', hide: 'Скрыть',
+    nameHint: 'Видно другим ученикам', optTitle: 'Школа и город — по желанию',
+    optText: 'Нужны для рейтинга школы, чата школы и школьных турниров. Можно заполнить позже в профиле.',
+    consent: 'Показывать моё имя и школу в рейтинге учеников (можно изменить в настройках)',
+    forgot: 'Забыли пароль?', guestNote: 'Этот раздел открывается после входа.',
+    freeT: 'Без аккаунта', free: ['Теория по темам', 'Пример тренировки — 5 вопросов', 'Вузы и гранты'], accT: 'С аккаунтом', acc: ['Пробный ЕНТ и результаты', 'Тренировка по темам и список ошибок', 'Закладки, прогресс, класс и игры'], tryBtn: 'Посмотреть без регистрации'
+  };
+  const optSchool = () => `<details class="optf"><summary>${AT().optTitle}</summary><p class="muted">${AT().optText}</p>
+    <label class="field"><span>${L.fCity}</span><select name="city">${$('#citySelect').innerHTML}</select></label>
+    <label class="field"><span>${L.fSchool}</span><input name="school" maxlength="60" placeholder="${L.fSchoolPh}"></label></details>`;
+  const accessHtml = () => `<div class="access"><div><h3>${AT().freeT}</h3><ul>${AT().free.map(x => `<li>${x}</li>`).join('')}</ul></div><div><h3>${AT().accT}</h3><ul>${AT().acc.map(x => `<li>${x}</li>`).join('')}</ul></div></div>`;
+
   function viewAuth(adding) {
     setTitle(L.tabLogin);
+    const T = AT();
     const invite = /^\/b\/[A-Z0-9]{5}$/i.test(location.pathname);
+    const gated = !adding && location.pathname !== '/' && !invite;
     const qmode = new URLSearchParams(location.search).get('mode');
-    let tab = (adding && ['login', 'register'].includes(qmode) ? qmode : null) || sessionStorage.getItem('ba_authtab') || 'register';
+    let tab = (['login', 'register'].includes(qmode) ? qmode : null) || (location.pathname === '/register' ? 'register' : null) || sessionStorage.getItem('ba_authtab') || 'register';
     app.innerHTML = `
     <section class="auth">
       <div class="wrap auth__grid">
         <div class="auth__pitch">
           <h1>${L.heroTitle}</h1>
-          <p class="hero__lead">${invite ? L.inviteNote : L.authLead}</p>
-          <ul class="auth__points">${L.authPoints.map(x => `<li>${x}</li>`).join('')}</ul>
+          <p class="hero__lead">${invite ? L.inviteNote : gated ? T.guestNote : L.authLead}</p>
+          ${accessHtml()}
+          <p><a class="btn btn--ghost btn--sm" href="/try" data-link>${T.tryBtn}</a></p>
         </div>
         <div class="auth__card panel">
           <div class="gblock" hidden>
@@ -1038,15 +1036,13 @@
             <button type="button" role="tab" data-auth="login">${L.tabLogin}</button>
           </div>
           <form id="authForm" class="auth__form" novalidate>
-            <label class="field"><span>${L.fUsername}</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required placeholder="aigerim_07"></label>
-            <label class="field"><span>${L.fPassword}</span><input name="password" type="password" maxlength="72" required></label>
+            <label class="field"><span>${L.fUsername}</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required placeholder="aigerim_07"><small class="reg">${T.userHint}</small></label>
+            <label class="field"><span>${L.fPassword}</span><span class="pw"><input name="password" type="password" maxlength="72" required><button type="button" class="pw__eye" id="pwEye" aria-pressed="false">${T.show}</button></span><small class="reg">${T.passHint}</small></label>
+            <a class="auth__forgot login-only" href="/forgot" data-link>${T.forgot}</a>
             <div class="field reg"><span>${lang === 'kk' ? 'Мен' : 'Я'}</span><div class="rolepick"><label><input type="radio" name="role" value="student" checked><span>${lang === 'kk' ? 'Оқушымын' : 'Ученик'}</span></label><label><input type="radio" name="role" value="teacher"><span>${lang === 'kk' ? 'Мұғаліммін' : 'Учитель'}</span></label></div><small class="rolepick__hint" hidden>${lang === 'kk' ? 'Мұғалім сынып ашып, оқушыларды кодпен қосады, жарыс өткізеді және әр оқушының нәтижесін көреді.' : 'Учитель открывает класс, приглашает учеников по коду, проводит соревнования и видит результаты каждого.'}</small></div>
-            <label class="field reg"><span>${L.fName}</span><input name="name" maxlength="24" autocomplete="nickname" placeholder="${L.fNamePh}"></label>
-            <label class="field reg"><span>${L.fBirth}</span><input name="birth" type="date" min="1926-01-01" max="${new Date(Date.now() - 10 * 365.25 * 864e5).toISOString().slice(0, 10)}"></label>
-            <label class="field reg"><span>${L.fPhone}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __"></label>
-            <label class="field reg"><span>${L.fCity}</span><select name="city">${$('#citySelect').innerHTML}</select></label>
-            <label class="field reg"><span>${L.fSchool}</span><input name="school" maxlength="60" placeholder="${L.fSchoolPh}"></label>
-            <label class="check reg"><input type="checkbox" name="consent"> <span>${L.consent}</span></label>
+            <label class="field reg"><span>${L.fName}</span><input name="name" maxlength="24" autocomplete="nickname" placeholder="${L.fNamePh}"><small>${T.nameHint}</small></label>
+            <div class="reg">${optSchool()}</div>
+            <label class="check reg"><input type="checkbox" name="consent"> <span>${T.consent}</span></label>
             <p class="form-error" id="authError" role="alert"></p>
             <button class="btn btn--block" id="authBtn"></button>
           </form>
@@ -1059,6 +1055,7 @@
       tab = t; sessionStorage.setItem('ba_authtab', t);
       app.querySelectorAll('[data-auth]').forEach(b => b.setAttribute('aria-selected', b.dataset.auth === t));
       form.querySelectorAll('.reg').forEach(el => { el.hidden = t !== 'register'; });
+      form.querySelectorAll('.login-only').forEach(el => { el.hidden = t !== 'login'; });
       f.password.autocomplete = t === 'register' ? 'new-password' : 'current-password';
       $('#authBtn').textContent = t === 'register' ? L.registerBtn : L.loginBtn;
       $('#authError').textContent = '';
@@ -1067,20 +1064,22 @@
     setTab(tab);
     roleHint(form);
     attachSchoolSuggest(f.school, f.city);
+    $('#pwEye').onclick = e => { const on = f.password.type === 'password'; f.password.type = on ? 'text' : 'password'; e.currentTarget.textContent = on ? T.hide : T.show; e.currentTarget.setAttribute('aria-pressed', on); };
     form.onsubmit = async e => {
       e.preventDefault();
-      const btn = $('#authBtn'); btn.disabled = true; $('#authError').textContent = '';
+      const btn = $('#authBtn'); if (btn.disabled) return;
+      btn.disabled = true; btn.classList.add('is-busy'); $('#authError').textContent = '';
       try {
         const body = tab === 'register'
-          ? { ref: refOf(), username: f.username.value, password: f.password.value, name: f.name.value, birth: f.birth.value, phone: f.phone.value, city: f.city.value, school: f.school.value, consent: f.consent.checked }
+          ? { ref: refOf(), username: f.username.value, password: f.password.value, name: f.name.value, city: f.city.value, school: f.school.value, consent: f.consent.checked }
           : { username: f.username.value, password: f.password.value };
         const r = await api(tab === 'register' ? '/api/register' : '/api/login', { method: 'POST', body });
         leaveRoom(); socket.disconnect();
         signIn(r.token, r.user);
         if (tab === 'register' && f.role.value === 'teacher') return becomeTeacher();
-        if (adding) history.replaceState({}, '', '/me');
+        history.replaceState({}, '', adding && getAccounts().length > 1 ? '/me' : location.pathname === '/login' || location.pathname === '/register' ? '/' : location.pathname + location.search);
         route();
-      } catch (x) { $('#authError').textContent = L.err[x.code] || L.err.server; btn.disabled = false; }
+      } catch (x) { $('#authError').textContent = L.err[x.code] || L.err.server; btn.disabled = false; btn.classList.remove('is-busy'); }
     };
     f.username.focus();
     googleButton($('#gBtnBox'), async credential => {
@@ -1093,6 +1092,81 @@
         route();
       } catch (x) { $('#gAuthError').textContent = L.err[x.code] || L.err.server; }
     });
+  }
+
+  // Главная для гостя: что можно делать на сайте и что доступно без аккаунта.
+  function viewWelcome() {
+    setTitle();
+    const kk = lang === 'kk';
+    const T = kk ? {
+      h: 'ҰБТ-ға дайындық: тақырып бойынша жаттығу, сынақ тест және қателерді талдау',
+      lead: 'Пәнді таңдаңыз, 10 сұрақтан шешіңіз, әр жауаптан кейін шешуін көріңіз және прогресті бақылаңыз. Қазақ және орыс тілінде, тегін.',
+      tryB: 'Тіркелусіз көру', reg: 'Аккаунт ашу', login: 'Кіру',
+      how: 'Қалай жұмыс істейді',
+      steps: [['Пән мен тақырыпты таңдаңыз', 'Міндетті пәндер және профильдік пәндердің 12 комбинациясы.'], ['10 сұрақ шешіңіз', 'Таймерсіз, өз қарқыныңызбен. Қиын сұрақты бетбелгіге қосуға болады.'], ['Талдауды қараңыз', 'Сіздің жауабыңыз, дұрыс жауап, шешуі және тақырып теориясы.'], ['Прогресті бақылаңыз', 'Әлсіз тақырыптар, қателер тізімі және сынақ ҰБТ нәтижелері.']],
+      access: 'Не қолжетімді', note: 'Тапсырмалар ҰБТ-ның ашық спецификациясы бойынша құрастырылған, бірақ нақты емтихан тапсырмалары емес. Сайт нәтижеге кепілдік бермейді — ол жүйелі дайындалуға көмектеседі.',
+      theory: 'Теориядан бастау'
+    } : {
+      h: 'Подготовка к ЕНТ: тренировка по темам, пробный тест и разбор ошибок',
+      lead: 'Выберите предмет, решайте по 10 вопросов, после каждого ответа смотрите решение и следите за прогрессом. На казахском и русском, бесплатно.',
+      tryB: 'Посмотреть без регистрации', reg: 'Создать аккаунт', login: 'Войти',
+      how: 'Как это устроено',
+      steps: [['Выберите предмет и тему', 'Обязательные предметы и 12 комбинаций профильных.'], ['Решите 10 вопросов', 'Без таймера, в своём темпе. Сложный вопрос можно добавить в закладки.'], ['Посмотрите разбор', 'Ваш ответ, верный ответ, решение и теория по теме.'], ['Следите за прогрессом', 'Слабые темы, список ошибок и результаты пробных ЕНТ.']],
+      access: 'Что доступно', note: 'Задания составлены по открытой спецификации ЕНТ, но это не задания настоящего экзамена. Сайт не гарантирует результат — он помогает готовиться регулярно.',
+      theory: 'Начать с теории'
+    };
+    app.innerHTML = `
+    <section class="welcome"><div class="wrap">
+      <h1>${T.h}</h1><p class="hero__lead">${T.lead}</p>
+      <div class="hero__cta"><a class="btn" href="/try" data-link>${T.tryB}</a><a class="btn btn--ghost" href="/login?mode=register" data-link>${T.reg}</a><a class="linkbtn welcome__login" href="/login?mode=login" data-link>${T.login}</a></div>
+    </div></section>
+    <section class="block"><div class="wrap"><div class="block__head"><h2>${T.how}</h2></div>
+      <ol class="how">${T.steps.map(([h, p], i) => `<li><span class="how__n">${i + 1}</span><b>${h}</b><p>${p}</p></li>`).join('')}</ol></div></section>
+    <section class="block"><div class="wrap"><div class="block__head"><h2>${T.access}</h2><a class="btn btn--ghost btn--sm" href="/theory" data-link>${T.theory}</a></div>${accessHtml()}<p class="muted welcome__note">${T.note}</p></div></section>
+    ${footer()}`;
+  }
+
+  // Восстановление доступа: Google, личный код, код учителя или администратора.
+  function viewForgot() {
+    const kk = lang === 'kk';
+    const T = kk ? {
+      h: 'Құпиясөзді қалпына келтіру', lead: 'Поштасыз және SMS-сіз: кодпен жаңа құпиясөз қоясыз.',
+      w1: 'Google арқылы кірген болсаңыз', w1p: 'Кіру бетінде «Google арқылы жалғастыру» батырмасын басыңыз — құпиясөз керек емес.',
+      w2: 'Кодыңыз бар болса', w2p: 'Код: баптаулардағы жеке қалпына келтіру коды немесе мұғалімнен алынған код (24 сағат жарамды).',
+      w3: 'Код жоқ болса', w3p: 'Сынып мұғалімінен сұраңыз: Мұғалім кабинеті → сынып → оқушы → «Кіру коды».',
+      user: 'Логин', code: 'Код', codePh: 'ABCDE-12345', pass: 'Жаңа құпиясөз', passHint: 'Кемінде 6 таңба', btn: 'Құпиясөзді өзгерту', done: 'Құпиясөз өзгертілді. Кіріп жатырмыз…', back: 'Кіру бетіне'
+    } : {
+      h: 'Восстановление пароля', lead: 'Без почты и SMS: новый пароль задаётся по коду.',
+      w1: 'Если вы входили через Google', w1p: 'На странице входа нажмите «Продолжить с Google» — пароль не нужен.',
+      w2: 'Если у вас есть код', w2p: 'Подойдёт личный код восстановления из настроек или код от учителя (действует 24 часа).',
+      w3: 'Если кода нет', w3p: 'Попросите учителя класса: Кабинет учителя → класс → ученик → «Код для входа».',
+      user: 'Логин', code: 'Код', codePh: 'ABCDE-12345', pass: 'Новый пароль', passHint: 'Не короче 6 символов', btn: 'Сменить пароль', done: 'Пароль изменён. Входим…', back: 'Ко входу'
+    };
+    setTitle(T.h);
+    app.innerHTML = `<div class="page"><div class="wrap narrow" style="max-width:560px">
+      <h1>${T.h}</h1><p class="page__lead">${T.lead}</p>
+      <ol class="ways"><li><b>${T.w1}</b><p>${T.w1p}</p></li><li><b>${T.w2}</b><p>${T.w2p}</p></li><li><b>${T.w3}</b><p>${T.w3p}</p></li></ol>
+      <form id="fgForm" class="auth__form panel" novalidate>
+        <label class="field"><span>${T.user}</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required></label>
+        <label class="field"><span>${T.code}</span><input name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="16" placeholder="${T.codePh}" required></label>
+        <label class="field"><span>${T.pass}</span><input name="password" type="password" autocomplete="new-password" minlength="6" maxlength="72" required><small>${T.passHint}</small></label>
+        <p class="form-error" id="fgErr" role="alert"></p>
+        <button class="btn btn--block" id="fgBtn">${T.btn}</button>
+        <a href="/login?mode=login" data-link style="justify-self:center">${T.back}</a>
+      </form></div></div>${footer()}`;
+    const form = $('#fgForm'), f = form.elements;
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const btn = $('#fgBtn'); if (btn.disabled) return;
+      btn.disabled = true; btn.classList.add('is-busy'); $('#fgErr').textContent = '';
+      try {
+        const r = await api('/api/reset', { method: 'POST', body: { username: f.username.value, code: f.code.value, password: f.password.value } });
+        $('#fgErr').textContent = ''; toast(T.done);
+        const s = await api('/api/login', { method: 'POST', body: { username: r.username, password: f.password.value } });
+        signIn(s.token, s.user); history.replaceState({}, '', '/'); route();
+      } catch (x) { $('#fgErr').textContent = L.err[x.code] || L.err.server; btn.disabled = false; btn.classList.remove('is-busy'); }
+    };
+    f.username.focus();
   }
 
   // ---------- кабинет ----------
@@ -1113,7 +1187,7 @@
       <div class="me__head">
         <div>
           <h1>${esc(u.name)}</h1>
-          <p class="page__lead">@${esc(u.username)} · ${esc(schoolName(u.school))}, ${esc(cityName(u.city))}</p>
+          <p class="page__lead">@${esc(u.username)} · ${esc([schoolName(u.school), cityName(u.city)].filter(Boolean).join(', '))}</p>
           ${since ? `<p class="muted" style="font-size:14px;margin-top:4px">${L.memberSince(since)}</p>` : ''}
         </div>
         <div class="me__actions"><button class="btn btn--ghost btn--sm" id="editBtn">${L.editProfile}</button><button class="btn btn--ghost btn--sm" id="logoutBtn">${L.logout}</button></div>
@@ -1125,7 +1199,7 @@
         <div><b class="num">${u.rating}</b><span>${L.tRating}</span></div>
         <div><b class="num">${u.games}</b><span>${L.tGames}</span></div>
         <div><b class="num">${u.wins}</b><span>${L.tWins}</span></div>
-        <div><b class="num">${acc === null ? '—' : acc + '%'}</b><span>${L.tAcc}</span></div>
+        <div><b class="num">${acc === null ? `<small class="muted">${lang === 'kk' ? 'әлі жоқ' : 'пока нет'}</small>` : acc + '%'}</b><span>${L.tAcc}</span></div>
       </div>
       <h2 class="me__h2">${L.subjectsTitle}</h2>
       ${subs.length ? `<p class="muted" style="margin:-6px 0 14px">${L.subjectsLead}</p><ul class="acc">${subs.map((x, i) => `

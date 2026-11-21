@@ -25,7 +25,7 @@ window.SES = (() => {
       stReg: 'Записались', stTook: 'Сдавали', stAvg: 'Средний балл', stPass: 'Набрали порог', stBest: 'Лучший балл', hist: 'Распределение баллов', top: 'Лучшие результаты',
       my: 'Мои записи', past: 'Прошедшие', scoreOf: s => `${s} из 140`, inProgress: 'идёт', missed: 'не сдавал(а)',
       teacher: 'Назначить пробный ЕНТ для школы', teacherLead: 'Ученики вашей школы увидят эту дату при записи. Тест длится 4 часа, начало — в выбранное время.', tStart: 'Начало', tTitle: 'Название (необязательно)', tCreate: 'Назначить', tMine: 'Назначено вами', tDel: 'Удалить',
-      banner: 'Пробный ЕНТ в одно время для всех', chooseReg: 'Записаться на пробный ЕНТ', chooseRegText: 'Как на настоящем ЕНТ: выберите день и время, сдавайте вместе со всеми и получите сертификат с ИКТ.', chooseNow: 'Сдать пробный ЕНТ сейчас', chooseNowText: 'Тренировочный вариант в любое время: 120 заданий, 4 часа, разбор ошибок сразу после теста.', chooseNowBtn: 'Выбрать предметы', bannerNext: (d, t) => `Ближайшая дата: ${d}, ${t}`, bannerMine: (d, t) => `Вы записаны: ${d}, ${t}`,
+      banner: 'Пробный ЕНТ в одно время для всех', chooseReg: 'Записаться на пробный ЕНТ', chooseRegText: 'В установленное время, как на ЕНТ: выберите день и время, сдавайте вместе со всеми и получите сертификат с ИКТ.', chooseNow: 'Сдать пробный ЕНТ сейчас', chooseNowText: 'Тренировочный вариант в любое время: 120 заданий, 4 часа, разбор ошибок сразу после теста.', chooseNowBtn: 'Выбрать предметы', bannerNext: (d, t) => `Ближайшая дата: ${d}, ${t}`, bannerMine: (d, t) => `Вы записаны: ${d}, ${t}`,
       memoTitle: 'Памятка участника',
       memoOnline: [
         ['clock', 'Приходите заранее', 'Откройте сайт и войдите в зал ожидания за 15 минут до начала. Опоздание больше чем на 30 минут — вход закрыт.'],
@@ -183,8 +183,8 @@ window.SES = (() => {
       const steps = t().steps.map((n, i) => `<li class="${i + 1 === st.step ? 'is-cur' : i + 1 < st.step ? 'is-done' : ''}"><span>${i + 1 < st.step ? '✓' : i + 1}</span><b>${n}</b></li>`).join('');
       let body = '';
       if (st.step === 1) body = `<p class="muted">${t().s1lead}</p><dl class="rdata">
-          <div><dt>${t().fio}</dt><dd>${esc(p.name)}</dd></div><div><dt>${t().birth}</dt><dd>${p.birthDate ? fmtDate(p.birthDate + 'T12:00:00Z', X.lang(), true) : '—'}</dd></div>
-          <div><dt>${t().phone}</dt><dd>${esc(p.phone || '—')}</dd></div><div><dt>${t().school}</dt><dd>${esc(schoolName(p.school))}</dd></div>
+          <div><dt>${t().fio}</dt><dd>${esc(p.name)}</dd></div>${p.birthDate ? `<div><dt>${t().birth}</dt><dd>${fmtDate(p.birthDate + 'T12:00:00Z', X.lang(), true)}</dd></div>` : ''}
+          ${p.phone ? `<div><dt>${t().phone}</dt><dd>${esc(p.phone)}</dd></div>` : ''}${p.school ? `<div><dt>${t().school}</dt><dd>${esc(schoolName(p.school))}</dd></div>` : ''}
           <div><dt>${t().city}</dt><dd>${esc(X.cityName(p.city))}</dd></div><div><dt>${t().login}</dt><dd>@${esc(p.username)}</dd></div></dl>
           <a href="/me" data-link class="fsmall">${t().fix}</a>
           <label class="check" style="margin-top:16px"><input type="checkbox" id="rOk" ${st.ok ? 'checked' : ''}> <span>${t().dataOk}</span></label>`;

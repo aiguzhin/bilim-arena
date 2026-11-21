@@ -65,7 +65,7 @@ const seoFor = async req => {
     if (u) return { t: `${u.name}: проходные баллы на грант и стоимость — Bilim Arena`, d: `${u.name} (${u.city}): проходные баллы на грант 2025 по группам программ, сельская квота, порог для платного${u.price ? `, обучение от ${u.price[0].toLocaleString('ru-RU')} ₸ в год` : ''}.` };
   }
   if (p.startsWith('/b/')) return { t: 'Приглашение в баттл — Bilim Arena', d: 'Вас пригласили в баттл по вопросам ЕНТ. Откройте ссылку, чтобы присоединиться.' };
-  if (p === '/ent' || p.startsWith('/ent/')) return { t: 'Пробный ЕНТ онлайн — Bilim Arena', d: 'Пробный ЕНТ в формате настоящего экзамена: 120 заданий, ваша комбинация предметов, результат по каждому предмету и разбор ошибок.' };
+  if (p === '/ent' || p.startsWith('/ent/')) return { t: 'Пробный ЕНТ онлайн — Bilim Arena', d: 'Пробный ЕНТ в формате ЕНТ-2026: 120 заданий, 4 часа, ваша комбинация предметов, результат по каждому предмету и разбор ошибок.' };
   if (p === '/games') return { t: 'Мини-игры по ЕНТ — Bilim Arena', d: 'Блиц, Выживание и «Верно или нет»: короткие игры по предметам ЕНТ с топом дня и недели.' };
   if (p === '/rating') return { t: 'Рейтинг школ и учеников — Bilim Arena', d: 'Рейтинг школ, городов и учеников Казахстана по результатам подготовки к ЕНТ.' };
   if (p === '/tournaments' || p.startsWith('/t/')) return { t: 'Турниры по ЕНТ — Bilim Arena', d: 'Турниры для школ и классов по вопросам ЕНТ с общим рейтингом.' };
@@ -126,7 +126,7 @@ app.get('/api/leaders', async (req, res) => {
   try { res.json(await db.leaders()); } catch (e) { console.error(e); res.status(500).json({ error: 'unavailable' }); }
 });
 app.get('/api/stats', (req, res) => res.json({ online: io.engine.clientsCount, battles: [...rooms.values()].filter(r => r.state === 'playing').length }));
-app.get(['/admin', '/theory', '/theory/:s/:k', '/chat', '/chat/:room', '/plan', '/parent/:token', '/b/:code', '/rating', '/play', '/me', '/about', '/privacy', '/ent', '/ent/:id', '/me/:tab', '/login', '/settings', '/settings/:tab', '/u/:username', '/tournaments', '/t/:id', '/practice', '/teacher', '/teacher/:id', '/join/:code', '/friends', '/ent/s/:id', '/unis', '/unis/:id', '/games'], sendIndex);
+app.get(['/admin', '/try', '/forgot', '/register', '/theory', '/theory/:s/:k', '/chat', '/chat/:room', '/plan', '/parent/:token', '/b/:code', '/rating', '/play', '/me', '/about', '/privacy', '/ent', '/ent/:id', '/me/:tab', '/login', '/settings', '/settings/:tab', '/u/:username', '/tournaments', '/t/:id', '/practice', '/teacher', '/teacher/:id', '/join/:code', '/friends', '/ent/s/:id', '/unis', '/unis/:id', '/games'], sendIndex);
 
 // ---------- аккаунты ----------
 app.use(express.json({ limit: '300kb' }));
@@ -165,23 +165,35 @@ const canonSchool = (school, city) => (require('./schools')[city] || []).find(x 
 function readProfile(b) {
   const name = store.clean(b.name, 24), city = store.clean(b.city, 40), school = canonSchool(store.clean(b.school, 60), city);
   if (name.length < 2) return { error: 'name' };
-  if (school.length < 2) return { error: 'school' };
-  if (!city) return { error: 'city' };
+  // Город и школа необязательны: без них работают все учебные разделы, но не будет рейтинга и чата школы.
+  if (school && school.length < 2) return { error: 'school' };
+  if (school && !city) return { error: 'city' };
   return { name, school, city };
 }
 
 // Дата рождения (возраст 10–100 лет) и телефон в международном формате; казахстанское «8…» превращаем в «+7…».
+// Оба поля необязательны: пустое значение сохраняется как null, заполненное — проверяется.
 function readRequired(b) {
   const birth = String(b.birth || '').trim();
+  const phoneRaw = String(b.phone || '').trim();
+  const out = { birth_date: null, phone: null };
+  if (birth) { const r = readBirth(birth); if (r.error) return r; out.birth_date = birth; }
+  if (phoneRaw) { const r = readPhone(phoneRaw); if (r.error) return r; out.phone = r.phone; }
+  return out;
+}
+function readBirth(birth) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birth);
   const d = m && new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
   const age = d && (Date.now() - d.getTime()) / (365.25 * 24 * 3600 * 1000);
   if (!d || d.getUTCDate() !== +m[3] || !(age >= 10 && age <= 100)) return { error: 'birth' };
-  let digits = String(b.phone || '').replace(/\D/g, '');
+  return {};
+}
+function readPhone(raw) {
+  let digits = String(raw || '').replace(/\D/g, '');
   if (digits.length === 11 && digits[0] === '8') digits = '7' + digits.slice(1);
   if (digits.length === 10 && digits[0] === '7') digits = '7' + digits;
   if (!(digits.length >= 10 && digits.length <= 15)) return { error: 'phone' };
-  return { birth_date: birth, phone: '+' + digits };
+  return { phone: '+' + digits };
 }
 const validUsername = u => /^[a-z0-9_.]{3,20}$/.test(u);
 // Приглашения: новый игрок пришёл по ссылке ?ref=<логин>. Пригласившему засчитывается в kv['refs:<id>'].
@@ -197,6 +209,12 @@ async function noteReferral(row, ref) {
   } catch (e) { console.error('ref', e.message); }
 }
 
+// Согласие на показ имени и школы в рейтингах — по желанию; без него ученик скрыт из списков (можно включить в настройках).
+async function applyRatingChoice(row, consent) {
+  if (consent === true) return row;
+  return (await db.saveSettings(row.id, { ...(row.settings || {}), rating: 'hide' })) || row;
+}
+
 app.post('/api/register', wrap(async (req, res) => {
   if (limited(req)) return res.status(429).json({ error: 'limit' });
   const b = req.body || {};
@@ -204,13 +222,13 @@ app.post('/api/register', wrap(async (req, res) => {
   const password = String(b.password || '');
   if (!/^[a-z0-9_.]{3,20}$/.test(username)) return res.status(400).json({ error: 'username' });
   if (password.length < 6 || password.length > 72) return res.status(400).json({ error: 'password' });
-  if (b.consent !== true) return res.status(400).json({ error: 'consent' });
   const prof = readProfile(b);
   if (prof.error) return res.status(400).json(prof);
   const reqd = readRequired(b);
   if (reqd.error) return res.status(400).json(reqd);
-  const row = await db.createAccount({ id: crypto.randomUUID(), username, pass_hash: await hashPassword(password), ...prof, ...reqd });
+  let row = await db.createAccount({ id: crypto.randomUUID(), username, pass_hash: await hashPassword(password), ...prof, ...reqd });
   if (!row) return res.status(409).json({ error: 'taken' });
+  row = await applyRatingChoice(row, b.consent);
   await noteReferral(row, b.ref);
   await newSession(row, res);
 }));
@@ -251,7 +269,7 @@ app.put('/api/me/photo', auth, wrap(async (req, res) => {
   res.json({ user: store.PUBLIC(await db.setPhoto(req.player.id, ph)) });
 }));
 
-const SETTINGS = { dm: ['all', 'friends'], theme: ['system', 'light', 'dark'], accent: ['classic', 'emerald', 'garnet', 'indigo'], fs: ['md', 'lg'], lang: ['ru', 'kk'], examLang: ['kk', 'ru', 'en'], timer: ['show', 'hide'], confirmNext: ['on', 'off'] };
+const SETTINGS = { dm: ['all', 'friends'], theme: ['system', 'light', 'dark'], accent: ['classic', 'emerald', 'garnet', 'indigo'], fs: ['md', 'lg'], lang: ['ru', 'kk'], examLang: ['kk', 'ru', 'en'], timer: ['show', 'hide'], confirmNext: ['on', 'off'], rating: ['show', 'hide'] };
 app.put('/api/me/settings', auth, wrap(async (req, res) => {
   const b = req.body || {}, st = { ...(req.player.settings || {}) };
   for (const [k, vals] of Object.entries(SETTINGS)) if (vals.includes(b[k])) st[k] = b[k];
@@ -358,7 +376,6 @@ app.post('/api/google/complete', wrap(async (req, res) => {
   const b = req.body || {};
   const g = pendingGoogle.get(String(b.pending || ''));
   if (!g) return res.status(400).json({ error: 'expired' });
-  if (b.consent !== true) return res.status(400).json({ error: 'consent' });
   const prof = readProfile(b);
   if (prof.error) return res.status(400).json(prof);
   const existing = await db.findByGoogle(g.sub);
@@ -367,8 +384,9 @@ app.post('/api/google/complete', wrap(async (req, res) => {
   if (!validUsername(username)) return res.status(400).json({ error: 'username' });
   const reqd = readRequired(b);
   if (reqd.error) return res.status(400).json(reqd);
-  const row = await db.createAccount({ id: crypto.randomUUID(), username, pass_hash: null, google_sub: g.sub, email: g.email, ...prof, ...reqd });
+  let row = await db.createAccount({ id: crypto.randomUUID(), username, pass_hash: null, google_sub: g.sub, email: g.email, ...prof, ...reqd });
   if (!row) return res.status(409).json({ error: 'taken' });
+  row = await applyRatingChoice(row, b.consent);
   await noteReferral(row, b.ref);
   pendingGoogle.delete(b.pending);
   newSession(row, res);
@@ -388,7 +406,7 @@ app.post('/api/me/required', auth, wrap(async (req, res) => {
     const other = await db.findByUsername(username);
     if (other && other.id !== p.id) return res.status(409).json({ error: 'taken' });
   }
-  const row = await db.setRequired(p.id, { username, ...reqd });
+  const row = await db.setRequired(p.id, { username, birth_date: reqd.birth_date ?? null, phone: reqd.phone ?? null });
   if (!row) return res.status(409).json({ error: 'taken' });
   res.json({ user: store.PUBLIC(row) });
 }));
@@ -405,7 +423,8 @@ app.get('/api/site', wrap(async (req, res) => {
 }));
 
 // ---------- школы, турниры, рейтинги, достижения, работа над ошибками ----------
-const edu = require('./edu')(app, { db, auth, wrap, store, COMBOS, SUBJECTS, LANGS });
+const reset = require('./reset')(app, { db, auth, wrap, limited, hashPassword });
+const edu = require('./edu')(app, { db, auth, wrap, store, COMBOS, SUBJECTS, LANGS, reset });
 
 // ---------- пробный ЕНТ ----------
 const mockPublic = (t, withKey) => {
@@ -437,7 +456,7 @@ const sessions = require('./session')(app, { db, auth, wrap, store, mock, COMBOS
 app.get('/api/ent/active', auth, wrap(async (req, res) => {
   let t = await db.activeMock(req.player.id);
   if (t && Date.now() > new Date(t.ends_at).getTime() + mock.GRACE_MS) { await finishMock(t); t = null; }
-  res.json({ id: t?.id || null, combo: t?.combo || null });
+  res.json({ id: t?.id || null, combo: t?.combo || null, endsAt: t ? new Date(t.ends_at).getTime() : null, now: Date.now() });
 }));
 app.get('/api/ent', auth, wrap(async (req, res) => res.json({ tests: await db.listMocks(req.player.id) })));
 app.post('/api/ent', auth, wrap(async (req, res) => {
@@ -678,7 +697,7 @@ require('./unis')(app, db);
 require('./minigames')(app, { db, auth, wrap, BANK, QUICK, shuffle });
 require('./plan')(app, { db, auth, wrap, edu, BANK });
 theory = require('./theory')(app, { BANK });
-require('./admin')(app, { db, wrap, BANK, chat });
+require('./admin')(app, { db, wrap, BANK, chat, reset });
 // Живые баттлы для главной: что идёт прямо сейчас и чем закончились последние. Без текста вопросов и ответов.
 const photoUrl = (u, v) => (v ? `/p/${u}?v=${String(v).slice(0, 8)}` : null);
 app.get('/api/arena/live', wrap(async (req, res) => {

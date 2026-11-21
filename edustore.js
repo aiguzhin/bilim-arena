@@ -312,7 +312,7 @@ function pg(q) {
     async rows(ids) {
       const f = ids ? 'and player_id = any($1)' : '', a = ids ? [ids] : [];
       const [players, mocks, entries, games, practice] = await Promise.all([
-        q(`select id, username, name, school, city, role, rating, games, wins, md5(photo) as photo_v, avatar, class_id, created_at from players where username is not null ${ids ? 'and id = any($1)' : ''}`, a),
+        q(`select id, username, name, school, city, role, rating, games, wins, md5(photo) as photo_v, avatar, class_id, created_at, settings from players where username is not null ${ids ? 'and id = any($1)' : ''}`, a),
         q(`select id, player_id, combo, score, ${ids ? 'result, meta,' : ''} started_at, finished_at, flag, cleared from mock_tests where finished_at is not null ${f}`, a),
         q(`select tour_id, player_id, score, max, correct, time_ms, finished_at, flag, cleared, meta from tour_entries where finished_at is not null ${f}`, a),
         q(`select gp.player_id, g.created_at, gp.won, g.mode from game_players gp join games g on g.id=gp.game_id where g.created_at > now() - interval '400 days' ${ids ? 'and gp.player_id = any($1)' : ''}`, a),
