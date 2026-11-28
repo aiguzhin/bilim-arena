@@ -11,6 +11,7 @@ const db = store.create();
 const app = express();
 // Сжатие ответов: страница и скрипты весят в 4–5 раз меньше — быстрее на мобильном интернете.
 app.use(require('compression')());
+app.disable('x-powered-by');
 const server = http.createServer(app);
 const io = new Server(server, { cors: { origin: false } });
 
@@ -47,6 +48,40 @@ function validTopic(t) {
 const fs = require('fs');
 const VERSION = (process.env.RENDER_GIT_COMMIT || process.env.GIT_COMMIT || String(Date.now())).slice(0, 8);
 const INDEX = fs.readFileSync(path.join(__dirname, 'public', 'index.html'), 'utf8').replace(/(\/(?:app\.css|app\.js|i18n\.js|ent\.js|account\.js|edu\.js|social\.js|session\.js|refs\.js|unis\.js|plan\.js|chat\.js|schoolkk\.js|fx\.js|pwa\.js|theory\.js|admin\.js|games\.js))"/g, `$1?v=${VERSION}"`);
+// Защитные заголовки. CSP разрешает только свои файлы, Google Fonts и вход через Google.
+// Встроенный скрипт темы в index.html разрешён по его хешу — при правке скрипта хеш пересчитывается сам.
+const inlineHashes = [...INDEX.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
+const GSI = 'https://accounts.google.com/gsi/';
+app.use(require('helmet')({
+  contentSecurityPolicy: { useDefaults: false, directives: {
+    'default-src': ["'self'"],
+    'script-src': ["'self'", ...inlineHashes, GSI + 'client'],
+    'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com', GSI + 'style'],
+    'font-src': ["'self'", 'https://fonts.gstatic.com'],
+    'img-src': ["'self'", 'data:', 'blob:'],
+    'media-src': ["'self'", 'data:', 'blob:'],
+    'connect-src': ["'self'", 'ws:', 'wss:', GSI],
+    'frame-src': [GSI],
+    'worker-src': ["'self'"],
+    'manifest-src': ["'self'"],
+    'object-src': ["'none'"],
+    'base-uri': ["'self'"],
+    'form-action': ["'self'"],
+    'frame-ancestors': ["'none'"]
+  } },
+  // Вход через Google открывает всплывающее окно — ему нужно общаться со страницей.
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  // Фото и рисунки могут встраиваться в превью мессенджеров.
+  crossOriginResourcePolicy: { policy: 'same-site' },
+  referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+  xFrameOptions: { action: 'deny' },
+  // HSTS ставим ниже сами и только для настоящего HTTPS (за Caddy — по X-Forwarded-Proto).
+  strictTransportSecurity: false
+}));
+app.use((req, res, next) => {
+  if (req.secure || req.get('x-forwarded-proto') === 'https') res.set('Strict-Transport-Security', 'max-age=31536000');
+  next();
+});
 // Для поисковиков: у каждой страницы свой заголовок, описание и канонический адрес.
 const SITE = 'https://bilimarena.com';
 const escAttr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
