@@ -24,7 +24,7 @@ const OPEN = p => p && ({
 
 // ---------- память ----------
 function memoryStore() {
-  const file = path.join(__dirname, 'data', 'db.json');
+  const file = process.env.DATA_FILE || path.join(__dirname, 'data', 'db.json');
   let db = { players: {}, sessions: {}, games: [], subj: {} };
   try { db = { ...db, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch {}
   let timer = null;
