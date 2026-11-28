@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Bilim Arena — подготовка к ЕНТ онлайн</title>
-<meta name="description" content="Пробный ЕНТ, тренировки по вашей комбинации, баттлы с друзьями, мини-игры и шанс на грант по вузам Казахстана. На казахском и русском.">
+<meta name="description" content="Подготовка к ЕНТ по темам: тренировки по 10 вопросов с разбором каждой ошибки, теория, пробный ЕНТ в формате 2026 и проходные баллы вузов. Бесплатно, на казахском и русском.">
 <meta property="og:title" content="Bilim Arena — подготовка к ЕНТ онлайн">
 <meta name="google-site-verification" content="Ia0WMieJj7Qz5WXM8D-9PViFhUNybga3oK8sfRwr6w0">
 <meta property="og:site_name" content="Bilim Arena">
@@ -13,8 +13,9 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<meta property="og:description" content="Пробный ЕНТ, тренировки, баттлы, мини-игры и шанс на грант. На казахском и русском.">
-<meta name="theme-color" content="#1B2559">
+<meta property="og:description" content="Тренировки по темам ЕНТ с разбором ошибок, теория и пробный ЕНТ. Бесплатно, на казахском и русском.">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1522" media="(prefers-color-scheme: dark)">
 <script>
   // Тема и оформление применяются до отрисовки, чтобы страница не мигала.
   (function () {
@@ -22,6 +23,14 @@
     d.dataset.theme = g('ba_theme') || 'system';
     d.dataset.accent = g('ba_accent') || 'classic';
     d.dataset.fs = g('ba_fs') || 'md';
+    // Цвет строки браузера совпадает с фоном шапки: при ручной теме — её цвет, при системной — по настройке устройства.
+    window.baThemeColor = function () {
+      var t = d.dataset.theme, m = document.querySelectorAll('meta[name="theme-color"]');
+      for (var i = 0; i < m.length; i++) {
+        var dark = t === 'dark' || (t !== 'light' && m[i].media.indexOf('dark') > -1);
+        m[i].content = dark ? '#0E1522' : '#FFFFFF';
+      }
+    };
   })();
 </script>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -33,9 +42,10 @@
 <link rel="stylesheet" href="/app.css">
 </head>
 <body>
+<a class="skip" href="#app" data-i18n="skip">Перейти к содержимому</a>
 <header class="top">
   <div class="wrap top__in">
-    <a href="/" class="logo" data-link aria-label="Bilim Arena — на главную">
+    <a href="/" class="logo" data-link aria-label="Bilim Arena — на главную" data-i18n-aria="a11yHome" translate="no">
       <svg class="logo__mark" viewBox="0 0 64 64" width="36" height="36" aria-hidden="true"><g transform="rotate(45 32 32) scale(-1 1) translate(-64 0)"><path d="M5.5 27H45L59 32L45 37H5.5A5 5 0 0 1 5.5 27Z" fill="#F2A900" stroke="var(--paper)" stroke-width="2.6" paint-order="stroke"/><path d="M45 27L59 32L45 37Z" fill="#F3DDB5"/><path d="M54 30.2L59 32L54 33.8Z" fill="#1B1F2A"/><rect x="10" y="27" width="4" height="10" fill="var(--paper)" opacity=".5"/></g><g transform="rotate(-45 32 32)"><path d="M5.5 27H45L59 32L45 37H5.5A5 5 0 0 1 5.5 27Z" fill="var(--heading)" stroke="var(--paper)" stroke-width="2.6" paint-order="stroke"/><path d="M45 27L59 32L45 37Z" fill="#F3DDB5"/><path d="M54 30.2L59 32L54 33.8Z" fill="#1B1F2A"/><rect x="10" y="27" width="4" height="10" fill="var(--paper)" opacity=".5"/></g></svg>
       <span class="logo__w">Bilim Arena</span>
     </a>
@@ -45,16 +55,16 @@
       <a href="/theory" data-link class="nav__theory" data-i18n="navTheory">Теория</a>
       <a href="/games" data-link class="nav__games auth-only" data-i18n="navGames">Игры</a>
       <a href="/unis" data-link class="nav__unis" data-i18n="navUnis">Вузы и гранты</a>
-      <div class="lang-seg" id="langSeg" role="radiogroup" aria-label="Тіл / Язык">
+      <div class="lang-seg" id="langSeg" role="radiogroup" aria-label="Тіл / Язык" data-i18n-aria="a11yLang">
         <span class="lang-seg__thumb" aria-hidden="true"></span>
         <button type="button" role="radio" data-lang="kk">Қаз</button>
         <button type="button" role="radio" data-lang="ru">Рус</button>
       </div>
-      <a href="/chat" data-link class="friends-btn auth-only" id="chatBtn" aria-label="Чаты" title="Чаты"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v11H9.5L5 20v-3.5H4z"/></svg><span class="badge" id="chatBadge" hidden></span></a>
-      <a href="/friends" data-link class="friends-btn auth-only" id="friendsBtn" aria-label="Друзья" title="Друзья"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c0-3.2 2.7-5.3 6-5.3s6 2.1 6 5.3"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16 14.2c2.8-.3 5 1.4 5 4.3"/></svg><span class="badge" id="friendsBadge" hidden></span></a>
+      <a href="/chat" data-link class="friends-btn auth-only" id="chatBtn" aria-label="Чаты" title="Чаты" data-i18n-aria="a11yChats"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h16v11H9.5L5 20v-3.5H4z"/></svg><span class="badge" id="chatBadge" hidden></span></a>
+      <a href="/friends" data-link class="friends-btn auth-only" id="friendsBtn" aria-label="Друзья" title="Друзья" data-i18n-aria="a11yFriends"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c0-3.2 2.7-5.3 6-5.3s6 2.1 6 5.3"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16 14.2c2.8-.3 5 1.4 5 4.3"/></svg><span class="badge" id="friendsBadge" hidden></span></a>
       <a href="/login?mode=login" data-link class="btn btn--sm guest-only nav__login" data-i18n="loginBtn">Войти</a>
       <button class="profile-chip" id="profileChip" hidden></button>
-      <button class="menu-btn auth-only" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menuPanel" data-i18n-aria="menu">
+      <button class="menu-btn auth-only" id="menuBtn" aria-haspopup="true" aria-expanded="false" aria-controls="menuPanel" aria-label="Меню" data-i18n-aria="menu">
         <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
     </nav>
@@ -70,8 +80,8 @@
   </nav>
 </div>
 
-<main id="app"></main>
-<nav class="tabbar auth-only" id="tabbar" aria-label="Разделы">
+<main id="app" tabindex="-1"></main>
+<nav class="tabbar auth-only" id="tabbar" aria-label="Разделы" data-i18n-aria="a11yTabs">
   <a href="/" data-link data-tab="home"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5h-5v5H5a1 1 0 0 1-1-1z"/></svg><span data-i18n="tbHome">Главная</span></a>
   <a href="/practice" data-link data-tab="practice"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg><span data-i18n="tbPractice">Тренировка</span></a>
   <a href="/ent" data-link data-tab="ent"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/></svg><span data-i18n="tbEnt">ЕНТ</span></a>

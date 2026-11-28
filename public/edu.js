@@ -447,7 +447,7 @@ window.EDU = (() => {
       X.app.innerHTML = `<div class="tplay"><div class="exam__bar"><div class="wrap exam__bar-in">
           <div class="exam__combo">${esc(tourName(tr))}</div>
           <div class="exam__right"><span class="tplay__n num">${t().qOf(st.i + 1, st.n)}</span><span class="exam__timer num" id="tpTimer"></span><button class="btn btn--sm btn--light" id="tpEnd">${t().finishEarly}</button></div>
-        </div><div class="tplay__prog"><i style="width:${Math.round(st.i / st.n * 100)}%"></i></div></div>
+        </div><div class="tplay__prog" role="progressbar" aria-label="${esc(t().qOf(st.i + 1, st.n))}" aria-valuemin="0" aria-valuemax="${st.n}" aria-valuenow="${st.i + 1}"><i style="width:${Math.round(st.i / st.n * 100)}%"></i></div></div>
         <div class="wrap narrow"><div class="tplay__card">
           <div class="tplay__q" id="tpQ"></div>
           <div class="tplay__acts"><button class="btn btn--ghost" id="tpSkip">${t().skip}</button><button class="btn" id="tpAns" disabled>${t().answer}</button></div>
@@ -592,8 +592,8 @@ window.EDU = (() => {
     const steps = e ? String(e).split(/(?<=[.;])\s+(?=[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ0-9(])/u).map(x => x.trim()).filter(Boolean) : [];
     const sol = steps.length > 1 ? `<ol class="rv__steps">${steps.map(x => `<li>${fmtTxt(x)}</li>`).join('')}</ol>` : steps.length ? `<p>${fmtTxt(steps[0])}</p>` : (ok ? '' : `<p class="muted">${T.noSolution}</p>`);
     const theory = res.tp && hasTheory(k, res.tp) ? `<a class="rv__theory" href="/theory/${k}/${res.tp}" data-link>${T.toTheory} →</a>` : '';
-    return `<div class="ps__res rv ${ok ? 'ok' : res.got ? 'mid' : 'bad'}" role="status"><b class="rv__verdict">${ok ? t().right : res.got ? t().partial : t().wrong}</b>
-      ${pair}${sol ? `<div class="rv__sol"><h3>${T.solution}</h3>${sol}</div>` : ''}
+    return `<div class="ps__res rv ${ok ? 'ok' : res.got ? 'mid' : 'bad'}" role="status"><b class="rv__verdict"><span aria-hidden="true">${ok ? '✓' : res.got ? '±' : '✗'}</span> ${ok ? t().right : res.got ? t().partial : t().wrong}</b>
+      ${pair}${sol ? `<div class="rv__sol"><h2>${T.solution}</h2>${sol}</div>` : ''}
       ${res.note ? `<div class="ps__note"><b>${esc(X.pick(res.note.topic))}</b><p>${fmtTxt(X.pick(res.note.text))}</p></div>` : ''}${theory}</div>`;
   }
 
@@ -613,8 +613,9 @@ window.EDU = (() => {
     const draw = (anim) => {
       const it = d.items[i], on = marked.has(it.id);
       X.app.innerHTML = page(`
+        <h1 class="sr-only">${esc(label)}: ${esc(subj(it.k))}, ${esc(t().qOf(i + 1, d.items.length))}</h1>
         <div class="ps__top"><a href="${back}" data-link class="ps__back">← ${hw ? t().hwTitle : T.title}</a><span class="num muted">${i + 1} / ${d.items.length}</span></div>
-        <div class="tplay__prog ps__prog" role="progressbar" aria-valuemin="0" aria-valuemax="${d.items.length}" aria-valuenow="${i}"><i style="width:${Math.round(i / d.items.length * 100)}%"></i></div>
+        <div class="tplay__prog ps__prog" role="progressbar" aria-label="${esc(t().qOf(i + 1, d.items.length))}" aria-valuemin="0" aria-valuemax="${d.items.length}" aria-valuenow="${i + 1}"><i style="width:${Math.round(i / d.items.length * 100)}%"></i></div>
         <div class="tplay__card${anim ? ' ps__in' : ''}">
           <div class="ps__head"><p class="ps__kicker">${esc(subj(it.k))} · ${hw ? t().hwTitle : it.mistake ? t().fromMist : label}</p>
             <button type="button" class="ps__star" id="psStar" aria-pressed="${on}" title="${on ? T.starred : T.star}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>${on ? T.starred : T.star}</span></button></div>
@@ -672,7 +673,7 @@ window.EDU = (() => {
         const it = d.items[i];
         X.app.innerHTML = page(`${head}
           <div class="ps__top"><span class="muted">${esc(subj(it.k))}</span><span class="num muted">${i + 1} / ${d.items.length}</span></div>
-          <div class="tplay__prog ps__prog"><i style="width:${Math.round(i / d.items.length * 100)}%"></i></div>
+          <div class="tplay__prog ps__prog" role="progressbar" aria-label="${esc(t().qOf(i + 1, d.items.length))}" aria-valuemin="0" aria-valuemax="${d.items.length}" aria-valuenow="${i + 1}"><i style="width:${Math.round(i / d.items.length * 100)}%"></i></div>
           <div class="tplay__card${anim ? ' ps__in' : ''}"><div id="psQ">${qHtml(it.q, lang, value, res ? { key: res.a } : {})}</div>
             ${res ? reviewHtml(it.q, value, res, it.k) : ''}
             <div class="tplay__acts">${res ? `<button type="button" class="btn" id="psNext">${i + 1 < d.items.length ? t().next : t().finish}</button>` : `<button type="button" class="btn" id="psCheck" ${hasAnswer(value) ? '' : 'disabled'}>${t().check}</button>`}</div></div>`);
@@ -955,7 +956,7 @@ window.EDU = (() => {
           <div class="chips">${['all', 'high', 'first', 'second'].map(l => `<button class="chipbtn" data-lg="${l}" aria-pressed="${rs.league === l}">${l === 'all' ? t().leagueAll : t().leagues[l]}</button>`).join('')}</div>` : ''}
           <label class="check rcity"><input type="checkbox" id="rCity" ${rs.city ? 'checked' : ''}> <span>${t().myCity}</span></label>
         </div>
-        ${rows.length ? `<table class="table rtable"><thead><tr><th></th><th>${rs.scope === 'schools' ? t().thSchool : t().thStudent}</th>${rs.kind !== 'battle' && rs.scope === 'schools' ? `<th class="hide-sm">${t().thLeague}</th>` : ''}<th class="r hide-sm">${rs.scope === 'schools' ? t().thStud : rs.kind === 'battle' ? t().thWins : rs.kind === 'results' ? t().thMocks : ''}</th><th class="r">${colName}</th></tr></thead><tbody>
+        ${rows.length ? `<table class="table rtable"><thead><tr><th><span class="sr-only">${I18N[X.lang()]?.place || 'Место'}</span></th><th>${rs.scope === 'schools' ? t().thSchool : t().thStudent}</th>${rs.kind !== 'battle' && rs.scope === 'schools' ? `<th class="hide-sm">${t().thLeague}</th>` : ''}<th class="r hide-sm">${rs.scope === 'schools' ? t().thStud : rs.kind === 'battle' ? t().thWins : rs.kind === 'results' ? t().thMocks : ''}</th><th class="r">${colName}</th></tr></thead><tbody>
           ${rows.map((r, i) => `<tr class="${i < 3 ? 'top3' : ''} ${mine(r) ? 'is-me' : ''}"><td class="pos">${i + 1}</td>
             <td>${rs.scope === 'schools' ? `${esc(schoolName(r.name))}${r.verified ? ` <span class="vmark" title="${t().verified}" aria-label="${t().verified}">${glyph('fix')}</span>` : ''}<div class="sub">${esc(X.cityName(r.city || ''))}</div>`
               : `<span class="who">${r.username ? ava(r) : ''}<span>${r.username ? `<a class="plink" href="/u/${esc(r.username)}" data-link>${esc(r.name)}</a>` : esc(r.name)}<div class="sub">${esc(schoolName(r.school))}${r.city ? ', ' + esc(X.cityName(r.city)) : ''}</div></span></span>`}</td>

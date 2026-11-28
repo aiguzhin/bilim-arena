@@ -462,3 +462,9 @@ window.LOGO_MARK = (w = 40) => `<svg viewBox="0 0 64 64" width="${w}" height="${
 
 window.I18N.ru.navUnis = 'Вузы и гранты'; window.I18N.kk.navUnis = 'ЖОО және гранттар'; window.I18N.en && (window.I18N.en.navUnis = 'Universities');
 window.I18N.ru.navGames = 'Игры'; window.I18N.kk.navGames = 'Ойындар'; window.I18N.en && (window.I18N.en.navGames = 'Games');
+
+// Подписи кнопок шапки и служебных ссылок (для программ чтения с экрана).
+Object.assign(window.I18N.ru, { menu: 'Меню', a11yChats: 'Чаты', a11yFriends: 'Друзья', a11yHome: 'Bilim Arena — на главную', a11yTabs: 'Разделы', a11yLang: 'Язык сайта', skip: 'Перейти к содержимому' });
+Object.assign(window.I18N.kk, { menu: 'Мәзір', a11yChats: 'Чаттар', a11yFriends: 'Достар', a11yHome: 'Bilim Arena — басты бетке', a11yTabs: 'Бөлімдер', a11yLang: 'Сайт тілі', skip: 'Мазмұнға өту' });
+Object.assign(window.I18N.ru, { place: 'Место', metric: 'Показатель' });
+Object.assign(window.I18N.kk, { place: 'Орын', metric: 'Көрсеткіш' });

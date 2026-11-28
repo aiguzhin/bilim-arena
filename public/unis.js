@@ -92,7 +92,7 @@ window.UNI = (() => {
         <label class="check"><input id="ur" type="checkbox"${st.rural ? ' checked' : ''}> ${t().rural}</label>
       </div>
       <p class="hint">${last ? t().fromMock(last.score) : `${X.me() ? t().noMock : t().login} · <a href="/ent" data-link>${t().toMock}</a>`}</p>
-      <div id="uRes" class="ures"></div><p class="hint">${t().chanceNote}</p>${srcNote()}`;
+      <h2 class="sr-only">${t().tChance}</h2><div id="uRes" class="ures"></div><p class="hint">${t().chanceNote}</p>${srcNote()}`;
     $('#uc').value = st.combo;
     const run = () => {
       st.combo = $('#uc').value; st.score = Math.max(0, Math.min(140, +$('#us').value || 0)); st.rural = $('#ur').checked;

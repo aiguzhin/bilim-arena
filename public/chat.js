@@ -81,7 +81,7 @@ window.CHAT = (() => {
     const id = path.startsWith('/chat/') ? decodeURIComponent(path.slice(6)) : null;
     X.setTitle(t().title);
     X.socket.emit('chat_sync');
-    X.app.innerHTML = `<div class="page page--chat"><div class="wrap"><div class="chat${id ? ' chat--open' : ''}">
+    X.app.innerHTML = `<div class="page page--chat"><div class="wrap"><h1 class="sr-only">${t().title}</h1><div class="chat${id ? ' chat--open' : ''}">
       <aside class="chat__side">
         <div class="chat__find"><input id="chFind" type="search" autocomplete="off" placeholder="${t().newPh}" aria-label="${t().newPh}"><div class="ch-found" id="chFound" hidden></div></div>
         <div class="chat__list" id="chList"></div>

@@ -3,7 +3,7 @@ window.ACC = (() => {
   let X;
   const $ = (s, el = document) => el.querySelector(s);
   const A = () => X.L().acc;
-  const COLORS = { blue: '#1F5FD6', green: '#0E8A6A', red: '#C0334E', violet: '#5A4BD4', orange: '#C8641A', teal: '#0F8193', pink: '#B83B76', graphite: '#4C5870' };
+  const COLORS = { blue: '#1F5FD6', green: '#0B7A5E', red: '#C0334E', violet: '#5A4BD4', orange: '#A4520F', teal: '#0F8193', pink: '#B83B76', graphite: '#4C5870' };
   const ACCENTS = { classic: ['#0E2552', '#1F5FD6'], emerald: ['#0B3B33', '#0E8A6A'], garnet: ['#43111F', '#C0334E'], indigo: ['#221C57', '#5A4BD4'] };
   const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
 
@@ -14,8 +14,7 @@ window.ACC = (() => {
     if (st.accent) { d.dataset.accent = st.accent; ls.set('ba_accent', st.accent); }
     if (st.fs) { d.dataset.fs = st.fs; ls.set('ba_fs', st.fs); }
     if (st.timer) ls.set('ba_timer', st.timer);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = ACCENTS[d.dataset.accent]?.[0] || '#0E2552';
+    if (window.baThemeColor) window.baThemeColor();
   }
   async function saveSetting(patch) {
     applySettings(patch);
@@ -65,9 +64,10 @@ window.ACC = (() => {
       <hr>
       ${item('/games', L.navGames)}${item('/tournaments', L.navTours)}${item('/rating', L.navRating)}${item('/chat', X.lang() === 'kk' ? 'Чаттар' : 'Чаты')}${item('/friends', A().menuFriends)}${item('/ent/register', A().menuEntReg)}${item('/about', L.navAbout)}
       <hr>
-      <button type="button" data-pwa-install ${PWA.canInstall() ? '' : 'hidden'} onclick="PWA.install()">${PWA.t().install}</button>
+      <button type="button" data-pwa-install ${PWA.canInstall() ? '' : 'hidden'}>${PWA.t().install}</button>
       <button type="button" id="menuSwitch">${A().switchAcc}</button>
       <button type="button" id="menuLogout">${A().logout}</button>`;
+    $('#menuList [data-pwa-install]').onclick = () => PWA.install();
     const t = current().theme;
     $('#menuTheme').innerHTML = `<span>${A().quickTheme}</span><div class="seg3">${[['light', A().themeLight], ['dark', A().themeDark], ['system', A().themeSystem]]
       .map(([v, n]) => `<button type="button" data-qtheme="${v}" aria-pressed="${t === v}">${n}</button>`).join('')}</div>`;
@@ -318,26 +318,26 @@ window.ACC = (() => {
     const preview = t => `<span class="tprev tprev--${t}" aria-hidden="true"><i></i><i></i><i></i></span>`;
     let body = '';
     if (sub === 'theme') body = `
-      <section class="sgroup"><h3>${A().themeTitle}</h3><div class="sopts sopts--3">
+      <section class="sgroup"><h2>${A().themeTitle}</h2><div class="sopts sopts--3">
         ${opt('theme', 'light', A().themeLight, cur.theme === 'light', preview('light'))}
         ${opt('theme', 'dark', A().themeDark, cur.theme === 'dark', preview('dark'))}
         ${opt('theme', 'system', A().themeSystem, cur.theme === 'system', preview('system'))}
       </div></section>
-      <section class="sgroup"><h3>${A().accentTitle}</h3><div class="sopts sopts--4">
+      <section class="sgroup"><h2>${A().accentTitle}</h2><div class="sopts sopts--4">
         ${Object.entries(ACCENTS).map(([k, [n, b]]) => opt('accent', k, A().accents[k], cur.accent === k, `<span class="aprev" style="--n:${n};--b:${b}"><i></i><i></i></span>`)).join('')}
       </div></section>
-      <section class="sgroup"><h3>${A().fsTitle}</h3><div class="sopts sopts--2">
+      <section class="sgroup"><h2>${A().fsTitle}</h2><div class="sopts sopts--2">
         ${opt('fs', 'md', A().fsMd, cur.fs === 'md', '<span class="fsprev">Aa</span>')}${opt('fs', 'lg', A().fsLg, cur.fs === 'lg', '<span class="fsprev fsprev--lg">Aa</span>')}
       </div></section>
-      <section class="sgroup"><h3>${A().langTitle}</h3><div class="sopts sopts--2">
+      <section class="sgroup"><h2>${A().langTitle}</h2><div class="sopts sopts--2">
         ${opt('lang', 'kk', 'Қазақша', X.lang() === 'kk')}${opt('lang', 'ru', 'Русский', X.lang() === 'ru')}
       </div></section>
       <p class="hint">${A().syncNote}</p>`;
     if (sub === 'exam') body = `
-      <section class="sgroup"><h3>${A().timerTitle}</h3><div class="sopts sopts--2">
+      <section class="sgroup"><h2>${A().timerTitle}</h2><div class="sopts sopts--2">
         ${opt('timer', 'show', A().timerShow, cur.timer === 'show')}${opt('timer', 'hide', A().timerHide, cur.timer === 'hide')}
       </div></section>
-      <section class="sgroup"><h3>${A().comboTitle}</h3><p class="hint" style="margin:-4px 0 12px">${A().comboHint}</p>
+      <section class="sgroup"><h2>${A().comboTitle}</h2><p class="hint" style="margin:-4px 0 12px">${A().comboHint}</p>
         <div class="combos">${Object.keys(X.meta().combos).map(c => `<label><input type="radio" name="combo" value="${c}" ${(u.goalCombo || ls.get('ba_ent_combo')) === c ? 'checked' : ''}><div class="opt">${X.esc(X.topicName('combo:' + c))}</div></label>`).join('')}</div>
       </section>`;
     const PV = X.lang() === 'kk' ? {
@@ -352,15 +352,15 @@ window.ACC = (() => {
       recHas: d => `Код создан ${d}.`, recNone: 'Код ещё не создан.', recBtn: 'Создать код', recNew: 'Создать новый код (старый перестанет работать)', recShow: 'Ваш код:', recCopy: 'Скопировать', copied: 'Скопировано'
     };
     if (sub === 'account') body = `
-      <section class="sgroup"><h3>${PV.privTitle}</h3><p class="muted">${PV.seen}</p>
+      <section class="sgroup"><h2>${PV.privTitle}</h2><p class="muted">${PV.seen}</p>
         <label class="scheck"><input type="checkbox" id="pvRating" ${u.settings?.rating === 'hide' ? '' : 'checked'}><span><b>${PV.ratingOn}</b><small class="muted">${PV.ratingHint}</small></span></label>
         <label class="scheck"><input type="checkbox" id="pvDm" ${u.settings?.dm === 'friends' ? 'checked' : ''}><span><b>${PV.dm}</b></span></label>
       </section>
-      <section class="sgroup"><h3>${PV.recTitle}</h3><p class="muted">${PV.recText}</p><p class="hint" id="recState"></p>
+      <section class="sgroup"><h2>${PV.recTitle}</h2><p class="muted">${PV.recText}</p><p class="hint" id="recState"></p>
         <div id="recCode" hidden></div>
         <button type="button" class="btn btn--ghost btn--sm" id="recBtn">${PV.recBtn}</button>
       </section>
-      <section class="sgroup"><h3>${A().passTitle}</h3>
+      <section class="sgroup"><h2>${A().passTitle}</h2>
         ${u.hasPassword ? '' : `<p class="hint" style="margin:-4px 0 12px">${A().passGoogle}</p>`}
         <form id="passForm" class="sform">
           ${u.hasPassword ? `<label class="field"><span>${A().passCurrent}</span><input type="password" name="current" autocomplete="current-password" required></label>` : ''}
@@ -369,11 +369,11 @@ window.ACC = (() => {
           <button class="btn btn--sm">${u.hasPassword ? A().passSave : A().passSet}</button>
         </form>
       </section>
-      <section class="sgroup"><h3>${A().sessionsTitle}</h3><p class="muted">${A().sessionsText}</p>
+      <section class="sgroup"><h2>${A().sessionsTitle}</h2><p class="muted">${A().sessionsText}</p>
         <button class="btn btn--ghost btn--sm" id="logoutAll" style="margin-top:12px">${A().sessionsBtn}</button>
         <button class="btn btn--ghost btn--sm" id="logoutMe" style="margin-top:12px">${A().logout}</button>
       </section>
-      <section class="sgroup sgroup--danger"><h3>${A().deleteTitle}</h3><p class="muted">${A().deleteText}</p>
+      <section class="sgroup sgroup--danger"><h2>${A().deleteTitle}</h2><p class="muted">${A().deleteText}</p>
         <form id="delForm" class="sform">
           <label class="field"><span>${A().deleteLabel(X.esc(u.username))}</span><input name="confirm" autocomplete="off" required></label>
           <p class="form-error" role="alert" id="delErr"></p>
@@ -459,7 +459,7 @@ window.ACC = (() => {
       <div class="uactions"><span id="uFriend"></span><button class="btn btn--ghost" id="uWrite">${X.lang() === 'kk' ? 'Жазу' : 'Написать'}</button><a class="btn" href="/play?mode=duel" data-link id="uDuel">${A().duel}</a><button class="btn btn--ghost" id="uShare">${A().share}</button></div>
       ${u.goal ? `<p class="ugoal">${A().goalTitle}: <b>${u.goal}</b>${u.goalCombo ? ` · ${X.esc(X.topicName('combo:' + u.goalCombo))}` : ''}</p>` : ''}
       <h2 class="me__h2">${A().compareTitle}</h2>
-      <table class="table cmp"><thead><tr><th></th><th class="num">${X.esc(u.name)}</th><th class="num">${A().you}</th></tr></thead>
+      <table class="table cmp"><thead><tr><th><span class="sr-only">${I18N[X.lang()]?.metric || 'Показатель'}</span></th><th class="num">${X.esc(u.name)}</th><th class="num">${A().you}</th></tr></thead>
         <tbody>${rows.map(([n, a, b, s]) => `<tr><td>${n}</td>${cell(a, b, s)}${cell(b, a, s)}</tr>`).join('')}</tbody></table>
       ${d.subjects.filter(x => x.answered).length ? `<h2 class="me__h2">${L.subjectsTitle}</h2><ul class="acc">${d.subjects.filter(x => x.answered).map(x => ({ ...x, pct: Math.round(x.correct / x.answered * 100) })).sort((a, b) => b.pct - a.pct).map(x => `
         <li><div class="acc__top"><span>${X.esc(X.pick(X.meta().subjects[x.subject]) || x.subject)}</span><span class="num"><b>${x.pct}%</b></span></div>
