@@ -112,13 +112,13 @@ async function main() {
     section('Тема и цвет строки браузера');
     {
       const c = await ctx({ token: stud }); const p = await open(c, '/');
-      await p.click('[data-ftheme="dark"]'); await p.waitForTimeout(200);
+      await p.click('#menuBtn'); await p.click('[data-qtheme="dark"]'); await p.waitForTimeout(200);
       const dark = await p.$$eval('meta[name="theme-color"]', m => m.map(x => x.content));
       ok(dark.every(v => v === '#0E1522'), 'тёмная тема → тёмный цвет строки', dark.join(','));
-      await p.click('[data-ftheme="light"]'); await p.waitForTimeout(200);
+      await p.click('[data-qtheme="light"]'); await p.waitForTimeout(200);
       const light = await p.$$eval('meta[name="theme-color"]', m => m.map(x => x.content));
       ok(light.every(v => v === '#FFFFFF'), 'светлая тема → светлый цвет строки', light.join(','));
-      await p.click('[data-ftheme="system"]'); await c.close();
+      await p.click('[data-qtheme="system"]'); await c.close();
     }
 
     section('Формы с ошибками');

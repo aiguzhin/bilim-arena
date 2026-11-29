@@ -447,19 +447,10 @@
     render(); box.hidden = false;
   }
 
-  // Подвал: ссылки и переключатель темы (доступен и без входа).
+  // Подвал: ссылки. Тему меняют в меню и настройках после входа; без входа сайт следует теме устройства.
   function footer() {
-    const th = document.documentElement.dataset.theme || 'system', A = L.acc;
-    return `<footer class="foot"><div class="wrap foot__in"><span>© ${new Date().getFullYear()} <span translate="no">Bilim Arena</span> · ${me ? `<a href="/theory" data-link>${lang === 'kk' ? 'ҰБТ теориясы' : 'Теория ЕНТ'}</a> · <a href="/about" data-link>${L.navAbout}</a> · ` : ''}<a href="/terms" data-link>${lang === 'kk' ? 'Ережелер' : 'Правила'}</a> · <a href="/privacy" data-link>${L.privTitle}</a></span>
-      <div class="seg3 foot__theme" role="group" aria-label="${A.quickTheme}">${[['light', A.themeLight], ['dark', A.themeDark], ['system', A.themeSystem]].map(([v, n]) => `<button type="button" data-ftheme="${v}" aria-pressed="${th === v}">${n}</button>`).join('')}</div></div></footer>`;
+    return `<footer class="foot"><div class="wrap foot__in"><span>© ${new Date().getFullYear()} <span translate="no">Bilim Arena</span> · ${me ? `<a href="/theory" data-link>${lang === 'kk' ? 'ҰБТ теориясы' : 'Теория ЕНТ'}</a> · <a href="/about" data-link>${L.navAbout}</a> · ` : ''}<a href="/terms" data-link>${lang === 'kk' ? 'Ережелер' : 'Правила'}</a> · <a href="/privacy" data-link>${L.privTitle}</a></span></div></footer>`;
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-ftheme]'); if (!b) return;
-    const v = b.dataset.ftheme;
-    ACC.applySettings({ theme: v });
-    document.querySelectorAll('[data-ftheme]').forEach(x => x.setAttribute('aria-pressed', x.dataset.ftheme === v));
-    if (me) api('/api/me/settings', { method: 'PUT', body: { theme: v } }).then(r => { me = { ...me, ...r.user }; }).catch(() => {});
-  });
 
   // ---------- выбор языка сдачи ----------
   function chooseLang() {
@@ -1129,6 +1120,8 @@
   function viewAuth(adding) {
     setTitle(L.tabLogin);
     document.body.classList.add('on-auth');
+    // Без входа — только тема устройства; свою тему ученик выберет в настройках после входа.
+    if (!me) { document.documentElement.dataset.theme = 'system'; window.baThemeColor?.(); }
     const T = AT();
     const qmode = new URLSearchParams(location.search).get('mode');
     const gated = !adding && nextPath() !== '/';
@@ -1159,7 +1152,6 @@
             <p class="form-error" id="loginError" role="alert"></p>
             <button class="btn btn--block" id="loginBtn">${L.loginBtn}</button>
             <p class="auth__alt"><a href="/forgot" data-link>${T.forgot}</a></p>
-            <p class="auth__alt muted">${T.noAcc} <button type="button" class="linkbtn" data-auth="register">${L.tabRegister}</button></p>
           </form></div>
           <div role="tabpanel" id="regPanel" aria-labelledby="tab-register"><form id="regForm" class="auth__form" novalidate>
             <label class="field"><span>${L.fUsername}</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required placeholder="aigerim_07"><small>${T.userHint}</small></label>
@@ -1171,7 +1163,6 @@
             ${consentsHtml()}
             <p class="form-error" id="regError" role="alert"></p>
             <button class="btn btn--block" id="regBtn">${L.registerBtn}</button>
-            <p class="auth__alt muted">${T.haveAcc} <button type="button" class="linkbtn" data-auth="login">${L.tabLogin}</button></p>
           </form></div>
           <p class="auth__docs muted">${T.docs}: <a href="/terms" data-link>${lang === 'kk' ? 'Ережелер' : 'Правила'}</a> · <a href="/privacy" data-link>${L.privTitle}</a></p>
         </div>
