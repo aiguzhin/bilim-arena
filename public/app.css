@@ -402,7 +402,7 @@ body.guest .auth-only { display: none !important; }
 .about__block p { color: var(--ink-2); max-width: 64ch; }
 
 @media (max-width: 900px) {
-  .auth__grid { grid-template-columns: 1fr; gap: 28px; }
+  .auth__grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .auth { padding: 28px 0 48px; }
   .auth__points { display: none; }
 }
@@ -414,14 +414,19 @@ body.guest .auth-only { display: none !important; }
 
 /* ---------- Google ---------- */
 .gblock { margin-bottom: 4px; }
-.gbtn { min-height: 44px; display: flex; justify-content: center; }
+/* Контейнер официальной кнопки: без своей подложки, по ширине формы.
+   Сама кнопка (iframe Google) не перекрашивается. */
+.gbtn { width: 100%; min-height: 44px; display: flex; justify-content: center; align-items: center; background: transparent; border-radius: 6px; }
+.gbtn > div, .gbtn iframe { max-width: 100%; color-scheme: normal; }
+.gbtn iframe { display: block; margin: 0 !important; }
+.gbtn:has(:focus-visible), .gbtn.is-kbfocus { outline: 3px solid var(--link); outline-offset: 3px; }
 .or { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--ink-3); font-size: 14px; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 #gAuthError:empty { display: none; }
 .glink { margin-top: 18px; }
 .glink__row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: var(--ink-2); font-size: 15px; }
 .glink__row .gblock { margin: 0; }
-.glink__row .gbtn { justify-content: flex-start; }
+.glink__row .gbtn { width: auto; justify-content: flex-start; }
 .glink__ok { display: inline-block; font-size: 14px; color: var(--good-ink); background: var(--good-soft); padding: 6px 12px; border-radius: 999px; font-weight: 600; }
 
 /* ---------- подсказки школ ---------- */
@@ -2234,7 +2239,7 @@ fieldset.field legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-s
 input[aria-invalid="true"]:not([type=checkbox]):not([type=radio]) { border-color: var(--bad) !important; }
 @media (max-width: 900px) {
   .start { padding: 28px 0 48px; }
-  .start .auth__grid { grid-template-columns: 1fr; gap: 24px; }
+  .start .auth__grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .start .auth__pitch h1 { font-size: 30px; }
   .start .hero__lead { font-size: 16.5px; margin-top: 10px; }
   .start__facts { display: none; }

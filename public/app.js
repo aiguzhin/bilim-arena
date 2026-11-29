@@ -961,6 +961,20 @@
   const inApp = /FBAN|FBAV|Instagram|Line\/|TikTok|musical_ly|Telegram|; wv\)|WebView|GSA\//i.test(navigator.userAgent);
   // Рисует официальную кнопку Google в элементе el; onCredential получает подписанный токен.
   // Вход идёт переходом на страницу Google и обратно (без всплывающего окна, которое на телефонах остаётся белым).
+  // Фокус внутри чужого iframe Google не всегда даёт :focus-within, поэтому рамку
+  // фокуса для клавиатуры ставим сами: только после Tab, не при клике мышью.
+  let gFocusOn = false;
+  function gFocusRing() {
+    if (gFocusOn) return; gFocusOn = true;
+    let kb = false;
+    const sync = () => document.querySelectorAll('.gbtn').forEach(b => b.classList.toggle('is-kbfocus', kb && b.contains(document.activeElement)));
+    addEventListener('keydown', e => { if (e.key === 'Tab') kb = true; }, true);
+    addEventListener('pointerdown', () => { kb = false; sync(); }, true);
+    addEventListener('blur', () => setTimeout(sync, 0));
+    addEventListener('focus', sync);
+    document.addEventListener('focusin', sync);
+  }
+
   async function googleButton(el, onCredential) {
     if (!el) return false;
     // Вернулись от Google: токен уже ждёт в sessionStorage.
@@ -976,11 +990,33 @@
     }
     if (!(await googleReady()) || !window.google?.accounts?.id) return false;
     google.accounts.id.initialize({ client_id: gConfig.googleClientId, ux_mode: 'redirect', login_uri: `${location.origin}/api/google/redirect`, callback: r => onCredential(r.credential), cancel_on_tap_outside: true });
-    el.innerHTML = '';
-    google.accounts.id.renderButton(el, {
-      theme: 'outline', size: 'large', shape: 'rectangular', text: 'continue_with', logo_alignment: 'center', width: Math.min(el.clientWidth || 360, 400), locale: lang === 'kk' ? 'kk' : 'ru',
-      click_listener: () => { try { sessionStorage.setItem('ba_greturn', location.pathname + location.search); } catch {} }
-    });
+    // Официальная кнопка Google рисуется в iframe: меняем только разрешённые параметры
+    // (тема, размер, форма, ширина). Логотип, цвета и текст задаёт сам Google.
+    const draw = () => {
+      if (!el.isConnected) return;
+      const t = document.documentElement.dataset.theme;
+      const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      el.innerHTML = '';
+      el.dataset.gtheme = dark ? 'dark' : 'light';
+      google.accounts.id.renderButton(el, {
+        theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'rectangular', text: 'signin_with', logo_alignment: 'center',
+        width: Math.max(200, Math.min(el.clientWidth || 360, 400)), locale: lang === 'kk' ? 'kk' : 'ru',
+        click_listener: () => { try { sessionStorage.setItem('ba_greturn', location.pathname + location.search); } catch {} }
+      });
+    };
+    // Блок показываем до отрисовки, чтобы ширина кнопки совпала с шириной полей формы.
+    el.closest('.gblock')?.removeAttribute('hidden');
+    draw();
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    let lastW = el.clientWidth, rt = 0;
+    const onScheme = () => { if (!el.isConnected) return mq.removeEventListener?.('change', onScheme); draw(); };
+    const onResize = () => {
+      if (!el.isConnected) return removeEventListener('resize', onResize);
+      clearTimeout(rt); rt = setTimeout(() => { if (Math.abs(el.clientWidth - lastW) > 8) { lastW = el.clientWidth; draw(); } }, 250);
+    };
+    mq.addEventListener?.('change', onScheme);
+    addEventListener('resize', onResize);
+    gFocusRing();
     try { sessionStorage.setItem('ba_greturn', location.pathname + location.search); } catch {}
     el.closest('.gblock')?.removeAttribute('hidden');
     return true;
