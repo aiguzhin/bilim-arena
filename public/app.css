@@ -2281,3 +2281,5 @@ input[aria-invalid="true"]:not([type=checkbox]):not([type=radio]) { border-color
 .goalf input, .goalf select { width: 100%; max-width: 100%; box-sizing: border-box; }
 .ps__tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; font-size: 12.5px; }
 .ps__tags span { padding: 2px 8px; border-radius: 6px; background: var(--field); color: var(--ink-2); font-weight: 600; }
+.ps__head { flex-wrap: wrap; }
+.ps__tags { order: 3; flex-basis: 100%; }

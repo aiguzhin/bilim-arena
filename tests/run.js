@@ -153,6 +153,13 @@ async function main() {
         const r = await api('/api/practice/check', { id: it.id, ord: it.ord, answer: ans });
         if (r.got < r.max) { wrong = it.id; break; }
       }
+      {
+        const c = await ctx({ token: stud, lang: 'kk' }); const pg = await open(c, '/theory/history/khan');
+        ok(/1465/.test(await pg.textContent('#app')), 'страница теории открывается после входа (kk)');
+        const rt = await open(c, '/rating');
+        ok(!!(await rt.$('#app table, #app .empty')) && !/401|auth/.test(await rt.textContent('#app')), 'рейтинг загружается после входа');
+        await c.close();
+      }
       const pr = await api('/api/practice');
       ok(wrong && pr.total >= 1, 'ошибка из тренировки попала в «Работу над ошибками»');
     }

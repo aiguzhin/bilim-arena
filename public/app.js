@@ -6,6 +6,18 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // ---------- сессия ----------
   const getToken = () => { try { return localStorage.getItem('ba_token') || ''; } catch { return ''; } };
+  // Рабочая часть закрыта входом и на сервере: любой запрос к своему /api из модулей сайта получает токен,
+  // даже если модуль вызывает fetch напрямую (теория, вузы, рейтинги…). Чужие адреса не трогаем.
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = (input, init = {}) => {
+    const url = typeof input === 'string' ? input : input?.url || '';
+    const same = url.startsWith('/api/') || url.startsWith(location.origin + '/api/');
+    const tok = getToken();
+    if (!same || !tok) return nativeFetch(input, init);
+    const headers = new Headers(init.headers || (typeof input === 'object' ? input.headers : undefined) || {});
+    if (!headers.has('Authorization')) headers.set('Authorization', `Bearer ${tok}`);
+    return nativeFetch(input, { ...init, headers });
+  };
   const setToken = t => { try { t ? localStorage.setItem('ba_token', t) : localStorage.removeItem('ba_token'); } catch {} };
   // Несколько аккаунтов на одном устройстве: токены хранятся списком, активный — в ba_token.
   const getAccounts = () => { try { return JSON.parse(localStorage.getItem('ba_accounts') || '[]'); } catch { return []; } };
