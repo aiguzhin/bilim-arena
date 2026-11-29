@@ -11,10 +11,13 @@ const RULES = {
   max: 140,
   general: 50, national: 65, health: 70, pedagogy: 75, law: 75, agro: 50,
   subjects: [['history', 5, 20], ['mathlit', 3, 10], ['reading', 3, 10], ['profile1', 5, 50], ['profile2', 5, 50]],
+  // Официальный документ — Типовые правила приёма (приказ МОН РК № 600 от 31.10.2018) с изменениями
+  // приказом МНВО РК от 1 июля 2026 года; проверено 29.11.2026 по пересказу zakon.kz и тексту правил на adilet.zan.kz.
   sources: [
-    ['nur.kz — пороговые баллы ЕНТ-2026', 'https://www.nur.kz/society/2348017-porogovye-bally-i-granty-vypusknikam-kazahstana-raskryli-informaciyu-po-ent-2026/'],
-    ['bilim-plus.kz — пороги по предметам', 'https://bilim-plus.kz/articles/ent-porogovyj-ball'],
-    ['univision.kz — проходные баллы на грант 2025', 'https://univision.kz/grant/passing.html']
+    ['Типовые правила приёма в вузы (adilet.zan.kz) — официальный текст', 'https://adilet.zan.kz/rus/docs/V1800017650'],
+    ['zakon.kz, 08.07.2026 — изменения порогов приказом МНВО РК от 1 июля 2026', 'https://www.zakon.kz/pravo/6524008-skolko-nuzhno-nabrat-ballov-dlya-postupleniya-v-vuzy-vneseny-izmeneniya.html'],
+    ['Казинформ, 12.11.2025 — структура ЕНТ-2026 и минимумы по предметам', 'https://www.inform.kz/ru/skolko-nado-nabrat-na-ent-v-2026-godu-chtobi-sdat-123f3b'],
+    ['univision.kz — проходные баллы на грант 2025 (сводка данных НЦТ, не официальный источник)', 'https://univision.kz/grant/passing.html']
   ]
 };
 // Группа ОП → какой порог действует.

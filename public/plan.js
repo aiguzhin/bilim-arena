@@ -13,7 +13,7 @@ window.PLAN = (() => {
       noWeak: 'Пока нет данных. Пройдите пробный ЕНТ или сыграйте в мини-игры — и здесь появятся темы, которые стоит подтянуть.', mock: 'Пробный ЕНТ',
       subjects: 'Предметы', chart: 'Пробные ЕНТ', noMocks: 'Пробных ЕНТ пока не было.',
       parent: 'Отчёт для родителей', parentLead: 'Ссылка, по которой родители видят ваш прогресс без входа на сайт: баллы пробных, активность и слабые темы. Личные данные и переписка не показываются.',
-      mk: 'Создать ссылку', copy: 'Скопировать', copied: 'Ссылка скопирована', off: 'Отключить ссылку', offOk: 'Ссылка отключена',
+      pvT: 'По ссылке будет видно', pv: ['ваше имя, а также школа и город, если вы их указали', 'цель и дата ЕНТ, баллы пробных ЕНТ', 'активность по дням и точность по предметам', 'слабые темы'], pvNo: 'Не видно: логин, почта, телефон, чаты, друзья и ответы на задания.', pvWho: 'Открыть ссылку может любой, у кого она есть, — отправляйте её только родителям. Ссылку можно отключить в любой момент.', pvOk: 'Создать ссылку', mk: 'Создать ссылку', copy: 'Скопировать', copied: 'Ссылка скопирована', off: 'Отключить ссылку', offOk: 'Ссылка отключена',
       streak: n => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'дня' : 'дней'} подряд`, noStreak: 'Серия ещё не начата',
       hStart: 'Поставьте цель', hStartT: 'Балл и дата ЕНТ — и сайт составит план', hSet: 'Поставить', hGoal: (t, n) => `Цель ${t}${n != null && n >= 0 ? ` · ${n} дн. до ЕНТ` : ''}`, hNow: s => (s != null ? `Сейчас ${s}` : 'Пробных ещё не было'), hPlan: 'План',
       hToday: 'Сегодня', hTask: tp => (tp ? `Тема: ${tp}` : 'Работа над ошибками'), go: 'Начать',
@@ -30,7 +30,7 @@ window.PLAN = (() => {
       noWeak: 'Әзірге дерек жоқ. Сынақ ҰБТ тапсырыңыз немесе мини-ойын ойнаңыз — күшейту керек тақырыптар осында шығады.', mock: 'Сынақ ҰБТ',
       subjects: 'Пәндер', chart: 'Сынақ ҰБТ', noMocks: 'Сынақ ҰБТ әлі тапсырылмаған.',
       parent: 'Ата-анаға есеп', parentLead: 'Ата-ана сайтқа кірмей-ақ прогресіңізді көретін сілтеме: сынақ балдары, белсенділік және әлсіз тақырыптар. Жеке деректер мен хат алмасу көрсетілмейді.',
-      mk: 'Сілтеме жасау', copy: 'Көшіру', copied: 'Сілтеме көшірілді', off: 'Сілтемені өшіру', offOk: 'Сілтеме өшірілді',
+      pvT: 'Сілтеме арқылы көрінеді', pv: ['атыңыз, сондай-ақ көрсетсеңіз — мектеп пен қала', 'ҰБТ мақсаты мен күні, сынақ ҰБТ балдары', 'күндер бойынша белсенділік және пәндер бойынша дәлдік', 'әлсіз тақырыптар'], pvNo: 'Көрінбейді: логин, пошта, телефон, чаттар, достар және тапсырмаларға жауаптар.', pvWho: 'Сілтемесі бар кез келген адам аша алады — оны тек ата-анаңызға жіберіңіз. Сілтемені кез келген уақытта өшіруге болады.', pvOk: 'Сілтеме жасау', mk: 'Сілтеме жасау', copy: 'Көшіру', copied: 'Сілтеме көшірілді', off: 'Сілтемені өшіру', offOk: 'Сілтеме өшірілді',
       streak: n => `Қатарынан ${n} күн`, noStreak: 'Серия әлі басталған жоқ',
       hStart: 'Мақсат қойыңыз', hStartT: 'Балл мен ҰБТ күні — сайт жоспар құрады', hSet: 'Қою', hGoal: (t, n) => `Мақсат ${t}${n != null && n >= 0 ? ` · ҰБТ-ға ${n} күн` : ''}`, hNow: s => (s != null ? `Қазір ${s}` : 'Сынақ әлі тапсырылмаған'), hPlan: 'Жоспар',
       hToday: 'Бүгін', hTask: tp => (tp ? `Тақырып: ${tp}` : 'Қатемен жұмыс'), go: 'Бастау',
@@ -88,7 +88,7 @@ window.PLAN = (() => {
         <div class="pl-week">${d.week.map(x => `<div class="pl-day${x.n >= d.daily.need ? ' ok' : ''}"><b>${x.n || ''}</b><i style="height:${Math.max(3, Math.round(x.n / max * 100))}%"></i><span>${x.d.slice(8)}.${x.d.slice(5, 7)}</span></div>`).join('')}</div>
         <p class="muted">${t().today}: ${t().todayOf(d.daily.done, d.daily.need)}</p></section>
       <section class="pl-sec"><h2>${t().chart}</h2>${chart(d.mocks, d.plan?.target)}</section>
-      <section class="pl-sec"><h2>${t().weak}</h2>${d.weak.length ? `${own ? `<p class="muted">${t().weakLead}</p>` : ''}<ul class="prlist">${d.weak.map(w => `<li class="prow"><div class="prow__name"><b>${nm(w.name)}</b><span class="muted">${nm(X.meta().subjects?.[w.s] || { ru: w.s })} · ${t().acc(w.pct, w.answered)}</span></div>
+      <section class="pl-sec"><h2>${t().weak}</h2>${d.weak.length ? `${own ? `<p class="muted">${t().weakLead}</p>` : ''}<ul class="prlist">${d.weak.map(w => `<li class="prow"><div class="prow__name"><b>${nm(w.name)}</b><span class="muted">${nm(X.meta().subjects?.[w.s] || d.names?.[w.s] || { ru: w.s })} · ${t().acc(w.pct, w.answered)}</span></div>
           <div class="acc__bar"><i style="width:${w.pct}%" class="${cls(w.pct)}"></i></div>${own ? `<a class="btn btn--sm" href="${trainHref(w)}" data-link>${t().train}</a>` : '<span></span>'}</li>`).join('')}</ul>`
         : `<p class="muted">${t().noWeak}</p>${own ? `<p style="margin-top:12px"><a class="btn btn--sm" href="/ent" data-link>${t().mock}</a></p>` : ''}`}</section>
       ${d.subjects.length ? `<section class="pl-sec"><h2>${t().subjects}</h2><ul class="prlist">${d.subjects.map(s => `<li class="prow"><div class="prow__name"><b>${nm(s.name)}</b><span class="muted">${s.pct}%</span></div><div class="acc__bar"><i style="width:${s.pct}%" class="${cls(s.pct)}"></i></div><span></span></li>`).join('')}</ul></section>` : ''}`;
@@ -112,7 +112,9 @@ window.PLAN = (() => {
         ${body(d, true)}
         <section class="pl-sec"><h2>${t().parent}</h2><p class="muted">${t().parentLead}</p>
           ${link.token ? `<div class="pl-link"><input readonly value="${esc(url)}" id="plUrl" aria-label="${t().parent}"><button class="btn btn--sm" id="plCopy">${t().copy}</button></div><button class="linkbtn" id="plOff">${t().off}</button>`
-            : `<button class="btn btn--ghost" id="plMk">${t().mk}</button>`}
+            : `<button class="btn btn--ghost" id="plMk" aria-expanded="false" aria-controls="plPv">${t().mk}</button>
+              <div class="pl-pv" id="plPv" hidden><h3>${t().pvT}</h3><ul>${t().pv.map(x => `<li>${x}</li>`).join('')}</ul><p class="muted">${t().pvNo}</p><p class="muted">${t().pvWho}</p>
+                <div class="goalf__btns"><button class="btn btn--sm" id="plMkOk">${t().pvOk}</button><button type="button" class="btn btn--ghost btn--sm" id="plMkNo">${X.L().cancel}</button></div></div>`}
         </section>`);
       const f = $('#plForm');
       f.onsubmit = async e => {
@@ -121,7 +123,13 @@ window.PLAN = (() => {
         catch (x) { $('#plErr').textContent = t().err[x.code] || X.L().err.server; $('#plSave').disabled = false; }
       };
       const mk = $('#plMk'), cp = $('#plCopy'), off = $('#plOff');
-      if (mk) mk.onclick = async () => { try { link = await X.api('/api/parent/link', { method: 'POST' }); render(); } catch {} };
+      // Ссылку создаём только после того, как ученик увидел, что по ней будет видно.
+      if (mk) {
+        const pv = $('#plPv'), toggle = on => { pv.hidden = !on; mk.hidden = on; mk.setAttribute('aria-expanded', on); };
+        mk.onclick = () => { toggle(true); $('#plMkOk').focus(); };
+        $('#plMkNo').onclick = () => { toggle(false); mk.focus(); };
+        $('#plMkOk').onclick = async e => { e.currentTarget.disabled = true; try { link = await X.api('/api/parent/link', { method: 'POST' }); render(); } catch (x) { e.currentTarget.disabled = false; X.toast(X.L().err[x.code] || X.L().err.server); } };
+      }
       if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(url); } catch { $('#plUrl').select(); } X.toast(t().copied); };
       if (off) off.onclick = async () => { try { link = await X.api('/api/parent/link', { method: 'DELETE' }); X.toast(t().offOk); render(); } catch {} };
     };

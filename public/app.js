@@ -298,7 +298,8 @@
     cont: 'Жалғастыру', contEnt: 'Сынақ ҰБТ', contEntLeft: m => `аяқталуына ${m} мин қалды`, contPs: (i, n) => `${i} / ${n} сұрақ`, contBm: 'Бетбелгілер',
     a1s: 'Тақырыптар', startK: 'Бастау', startGo: 'Таңдау', a1: 'Пән мен тақырып таңдау', a1p: '10 сұрақтан жаттығу, әр жауаптан кейін талдау',
     a2: 'Сынақ ҰБТ', a2p: '120 тапсырма, 4 сағат, 140 балл — ҰБТ форматында',
-    a3: 'Қателер', a3p: n => n ? `${n} тапсырма түзетуді күтіп тұр` : 'Сынақ ҰБТ-дан кейін қателер осында жиналады',
+    a3: 'Қателермен жұмыс', a3p: n => n ? `${n} тапсырма түзетуді күтіп тұр` : 'Жаттығу, сынақ ҰБТ және турнир қателері осында жиналады',
+    go1: 'Дайындықты жалғастыру', go1new: 'Тақырыпты таңдап, 10 сұрақ шешіңіз', go2: 'Әлсіз тақырыптар', go2p: n => n ? `${n} тақырыпта дұрыс жауап 75%-дан аз` : 'Бірнеше жаттығудан кейін пайда болады',
     a4: 'Прогресс', a4p: 'Балдар, пәндер мен тақырыптар бойынша дәлдік',
     rec: 'Қайталауға кеңес', recLead: 'Сіздің жауаптарыңыз бойынша — дұрыс жауабы 75%-дан аз тақырыптар.', recEmpty: 'Кеңес беру үшін жауаптар жеткіліксіз. Бірнеше жаттығу немесе сынақ ҰБТ тапсырыңыз.',
     train: 'Жаттығу', acc: (p, n) => `дұрыс ${p}% · ${n} жауап`, more: 'Сайтта тағы', all: 'Барлық тақырыптар →'
@@ -307,7 +308,8 @@
     cont: 'Продолжить', contEnt: 'Пробный ЕНТ', contEntLeft: m => `до конца ${m} мин`, contPs: (i, n) => `${i} из ${n} вопросов`, contBm: 'Закладки',
     a1s: 'Темы', startK: 'Начать', startGo: 'Выбрать', a1: 'Выбрать предмет и тему', a1p: 'Тренировка по 10 вопросов с разбором после каждого ответа',
     a2: 'Пробный ЕНТ', a2p: '120 заданий, 4 часа, 140 баллов — в формате ЕНТ',
-    a3: 'Ошибки', a3p: n => n ? `${n} заданий ждут исправления` : 'После пробного ЕНТ здесь соберутся ошибки',
+    a3: 'Работа над ошибками', a3p: n => n ? `${n} заданий ждут исправления` : 'Сюда попадают ошибки из тренировок, пробного ЕНТ и турниров',
+    go1: 'Продолжить подготовку', go1new: 'Выберите тему и решите 10 вопросов', go2: 'Слабые темы', go2p: n => n ? `${n} тем, где меньше 75% верных` : 'Появятся после нескольких тренировок',
     a4: 'Прогресс', a4p: 'Баллы, точность по предметам и темам',
     rec: 'Стоит повторить', recLead: 'По вашим ответам — темы, где меньше 75% верных.', recEmpty: 'Пока мало ответов, чтобы что-то советовать. Пройдите пару тренировок или пробный ЕНТ.',
     train: 'Тренировать', acc: (p, n) => `верно ${p}% · ответов: ${n}`, more: 'Ещё на сайте', all: 'Все темы →'
@@ -316,20 +318,19 @@
     setTitle();
     if (me?.role === 'teacher') return viewHomeTeacher();
     const T = HT();
-    // Четыре действия — компактной строкой: значок и название, без описаний.
-    const act = (href, ico, h, id = '') => `<a class="start__a" href="${href}" data-link ${id ? `id="${id}"` : ''}><i>${toolIcon(ico)}</i><b>${h}</b>${id === 'homeMist' ? '<span class="start__n num" hidden></span>' : ''}</a>`;
+    // Четыре точки входа: первая — главный акцент, остальные — одной сеткой ниже, у каждой короткий статус.
+    const go = (id, href, ico, h, p, main) => `<li${main ? ' class="hgo__main"' : ''}><a href="${href}" data-link id="${id}"><i>${toolIcon(ico)}</i><span><b>${h}</b><small>${p}</small></span></a></li>`;
     app.innerHTML = `
     <section class="home">
       <div class="wrap">
         <h1 class="home__h">${esc(T.hello(me.name))}</h1>
         <p class="home__lead">${T.lead}</p>
-        <div id="homeCont"></div>
-        <div class="start">
-          ${act('/practice#subjects', 'practice', T.a1s)}
-          ${act('/ent', 'ent', T.a2)}
-          ${act('/practice', 'mist', T.a3, 'homeMist')}
-          ${act('/plan', 'rating', T.a4)}
-        </div>
+        <ul class="hgo">
+          ${go('homeGo', '/practice#subjects', 'practice', T.go1, T.go1new, true)}
+          ${go('homeWeak', '/practice#weak', 'rating', T.go2, '…')}
+          ${go('homeEnt', '/ent', 'ent', T.a2, T.a2p)}
+          ${go('homeMist', '/practice#mistakes', 'mist', T.a3, '…')}
+        </ul>
       </div>
     </section>
     <section class="block" id="homeRec"><div class="wrap"><div class="block__head"><h2>${T.rec}</h2><a href="/practice#subjects" data-link class="btn btn--ghost btn--sm">${T.all}</a></div><div id="homeRecBody">${SKEL(2)}</div></div></section>
@@ -347,28 +348,27 @@
     EDU.homeBlock(eduCtx, $('#homeTour'));
     EDU.checkAwards(eduCtx);
   }
+  // «Продолжить подготовку»: идущий пробный ЕНТ, незаконченная тренировка или выбор темы.
   async function homeContinue() {
-    const box = $('#homeCont'), T = HT();
+    const a = $('#homeGo'), T = HT();
     const [e, r] = await Promise.all([api('/api/ent/active').catch(() => ({})), api('/api/practice/resume').catch(() => ({}))]);
-    if (!document.body.contains(box)) return;
-    let h = '';
+    if (!a || !document.body.contains(a)) return;
+    const sub = a.querySelector('small');
     if (e.id) {
       const left = Math.max(0, Math.round((e.endsAt - e.now) / 60000));
-      h = `<a class="pcont" href="/ent/${e.id}" data-link><span class="pcont__k">${T.cont}</span><b>${T.contEnt}${e.combo ? ' · ' + esc(topicName('combo:' + e.combo)) : ''}</b><span class="muted">${T.contEntLeft(left)}</span><em>${T.cont} →</em></a>`;
+      a.href = `/ent/${e.id}`; sub.textContent = `${T.contEnt}${e.combo ? ' · ' + topicName('combo:' + e.combo) : ''} — ${T.contEntLeft(left)}`;
     } else if (r.session) {
-      const s = r.session;
-      h = `<a class="pcont" href="/practice" data-link id="homeResume"><span class="pcont__k">${T.cont}</span><b>${esc(s.src === 'bm' ? T.contBm : s.k ? pick(meta.subjects[s.k]) || s.k : T.a3)}${s.tpName ? ' · ' + esc(pick(s.tpName)) : ''}</b><span class="muted">${T.contPs(s.i, s.items.length)}</span><em>${T.cont} →</em></a>`;
-    } else {
-      // Продолжать нечего — главный акцент на новой тренировке.
-      h = `<a class="pcont" href="/practice#subjects" data-link id="homeStart"><span class="pcont__k">${T.startK}</span><b>${T.a1}</b><span class="muted">${T.a1p}</span><em>${T.startGo} →</em></a>`;
+      const x = r.session;
+      a.href = '/practice?resume=1';
+      sub.textContent = `${x.src === 'bm' ? T.contBm : x.k ? pick(meta.subjects[x.k]) || x.k : T.a3}${x.tpName ? ' · ' + pick(x.tpName) : ''} — ${T.contPs(x.i, x.items.length)}`;
     }
-    box.innerHTML = h;
   }
   async function homeRec() {
     const T = HT();
     let d; try { d = await api('/api/practice'); } catch { $('#homeRec')?.remove(); return; }
     const body = $('#homeRecBody'); if (!body) return;
-    const m = $('#homeMist .start__n'); if (m && d.total) { m.innerHTML = `${d.total}<span class="sr-only"> — ${esc(T.a3p(d.total))}</span>`; m.hidden = false; }
+    const m = $('#homeMist'); if (m) { m.querySelector('small').textContent = T.a3p(d.total); if (d.total) m.href = '/practice?mist=1'; }
+    const wk = $('#homeWeak'); if (wk) { const n = (d.weakTopics || []).length; wk.querySelector('small').textContent = T.go2p(n); if (!n) wk.href = '/practice#subjects'; }
     const w = (d.weakTopics || []).slice(0, 3);
     body.innerHTML = w.length ? `<ul class="prlist">${w.map(x => `<li class="prow"><div class="prow__name"><b>${esc(pick(x.name))}</b><span class="muted">${esc(pick(meta.subjects[x.s]) || x.s)} · ${T.acc(x.pct, x.answered)}</span></div><div class="acc__bar"><i style="width:${x.pct}%" class="${x.pct < 40 ? 'low' : x.pct < 70 ? 'mid' : 'high'}"></i></div><a class="btn btn--sm" href="/practice?s=${x.s}&tp=${x.k}" data-link>${T.train}</a></li>`).join('')}</ul>`
       : `<p class="muted">${T.recEmpty}</p>`;

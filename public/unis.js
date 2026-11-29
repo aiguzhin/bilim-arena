@@ -7,8 +7,8 @@ window.UNI = (() => {
       title: 'Вузы и гранты', lead: 'Пороговые и проходные баллы, вузы Казахстана и зарубежные вузы, которые принимают ЕНТ.',
       tChance: 'Мой шанс', tRules: 'Пороги', tKz: 'Вузы Казахстана', tAbroad: 'За рубежом',
       combo: 'Профильные предметы', score: 'Мой балл ЕНТ', of: 'из 140', rural: 'Я из сельской местности (сельская квота)',
-      fromMock: s => `Подставили результат последнего пробного ЕНТ: ${s}`, noMock: 'Сдайте пробный ЕНТ, и балл подставится сам.', toMock: 'Сдать пробный ЕНТ',
-      group: 'Группа программ', paid: 'Платно: от', grantMin: 'Грант 2025: от', where: 'Где был грант с таким баллом', nowhere: 'В 2025 году грант на эту группу давали от более высокого балла.',
+      fromMock: (s, d) => `Балл ${s} взят из вашего пробного ЕНТ от ${d}. Проверьте его и предметы — при необходимости исправьте.`, noMock: 'Введите свой балл (или ожидаемый) и выберите предметы — сами мы ничего не подставляем.', pickCombo: 'Выберите предметы', fill: 'Введите балл от 0 до 140 и выберите профильные предметы, чтобы увидеть оценку.', estimate: 'Это оценка Bilim Arena по итогам конкурса 2025 года, а не официальный прогноз. В 2026 году проходные баллы будут другими.', toMock: 'Сдать пробный ЕНТ',
+      group: 'Группа программ', paid: 'Платно (порог 2026): от', grantMin: 'Грант в 2025 году: от', where: 'Где был грант с таким баллом', nowhere: 'В 2025 году грант на эту группу давали от более высокого балла.',
       need: n => `Не хватает ${n}`, ok: 'Проходите', edge: 'На грани', low: 'Мало', noData: 'Нет данных о грантах', below: n => 'не хватает до платного',
       paidOk: 'Платно — проходите', more: n => `и ещё ${n}`, chanceNote: 'Проходной балл — с каким баллом получил грант последний поступивший в 2025 году. В 2026 он может измениться на несколько баллов.',
       rTitle: 'Пороговые баллы ЕНТ-2026', rLead: 'Ниже порога нельзя участвовать в конкурсе на грант и поступить платно.',
@@ -16,7 +16,7 @@ window.UNI = (() => {
       rSubj: 'Минимум по каждому предмету', rSubjNote: 'Если по одному предмету ниже минимума — к конкурсу не допустят, даже при высокой сумме.',
       subj: { history: 'История Казахстана', mathlit: 'Математическая грамотность', reading: 'Грамотность чтения', profile1: 'Профильный предмет 1', profile2: 'Профильный предмет 2' },
       rHow: 'Как это работает', rHow1: 'Грант дают по конкурсу внутри группы образовательных программ, а не на отдельную специальность.', rHow2: 'Основное ЕНТ (май–июль) — для гранта и платного. Январь, март и август — только для платного.', rHow3: 'У вуза может быть свой порог выше государственного — он указан на странице вуза.',
-      src: 'Источники', srcData: d => `Проходные баллы — итоги конкурса грантов 2025 года (данные НЦТ, сводка univision.kz). Обновлено ${d}.`,
+      src: 'Источники', srcData: d => `Проходные баллы на грант — итоги конкурса 2025 года (данные НЦТ, сводка univision.kz), стоимость обучения — по данным univision.kz; снимок обновлён ${d}. Пороги 2026 года — по приказу Министерства науки и высшего образования РК от 1 июля 2026 года. Перед поступлением проверяйте данные на сайте вуза.`,
       search: 'Название вуза', allCities: 'Все города', groups: n => `Групп с грантами: ${n}`, price: 'Обучение в год', noPrice: 'стоимость не указана', national: 'Национальный',
       uBack: 'Все вузы', uGrant: 'Грант 2025', uRural: 'Сельская квота', uGrants: 'Грантов', uPaid: 'Порог платного', uNoGroups: 'Данных о грантах в этот вуз нет — он мог не участвовать в конкурсе грантов.', uSrc: 'Подробнее на univision.kz',
       aTitle: 'Зарубежные вузы, которые принимают ЕНТ', aTurkey: 'Турция', aBranches: 'Филиалы зарубежных вузов в Казахстане', aBranchesLead: 'Диплом зарубежного вуза без переезда. Поступают выпускники казахстанских школ; почти везде нужен английский (IELTS или внутренний тест). Точные требования — на сайте вуза.',
@@ -27,8 +27,8 @@ window.UNI = (() => {
       title: 'ЖОО және гранттар', lead: 'Шекті және өту баллдары, Қазақстан ЖОО-лары және ҰБТ-ны қабылдайтын шетел ЖОО-лары.',
       tChance: 'Менің мүмкіндігім', tRules: 'Шекті балл', tKz: 'Қазақстан ЖОО', tAbroad: 'Шетелде',
       combo: 'Бейіндік пәндер', score: 'Менің ҰБТ баллым', of: '140-тан', rural: 'Мен ауылданмын (ауыл квотасы)',
-      fromMock: s => `Соңғы сынақ ҰБТ нәтижесі қойылды: ${s}`, noMock: 'Сынақ ҰБТ тапсырыңыз — балл өзі қойылады.', toMock: 'Сынақ ҰБТ тапсыру',
-      group: 'Бағдарламалар тобы', paid: 'Ақылы: бастап', grantMin: 'Грант 2025: бастап', where: 'Осы баллмен грант берілген жерлер', nowhere: '2025 жылы бұл топқа грант жоғарырақ баллдан берілді.',
+      fromMock: (s, d) => `${s} балл — ${d} күнгі сынақ ҰБТ нәтижеңіз. Оны және пәндерді тексеріп, қажет болса түзетіңіз.`, noMock: 'Балыңызды (немесе күтетін балыңызды) енгізіп, пәндерді таңдаңыз — біз өзіміз ештеңе қоймаймыз.', pickCombo: 'Пәндерді таңдаңыз', fill: 'Бағалауды көру үшін 0-ден 140-қа дейінгі балды енгізіп, бейіндік пәндерді таңдаңыз.', estimate: 'Бұл — 2025 жылғы конкурс қорытындысы бойынша Bilim Arena бағалауы, ресми болжам емес. 2026 жылы өту балдары басқа болады.', toMock: 'Сынақ ҰБТ тапсыру',
+      group: 'Бағдарламалар тобы', paid: 'Ақылы (2026 шегі): бастап', grantMin: '2025 жылғы грант: бастап', where: 'Осы баллмен грант берілген жерлер', nowhere: '2025 жылы бұл топқа грант жоғарырақ баллдан берілді.',
       need: n => `${n} балл жетпейді`, ok: 'Өтесіз', edge: 'Шекте', low: 'Аз', noData: 'Грант туралы дерек жоқ', below: n => 'ақылыға жетпейді',
       paidOk: 'Ақылы — өтесіз', more: n => `тағы ${n}`, chanceNote: 'Өту баллы — 2025 жылы грант алған соңғы талапкердің баллы. 2026 жылы бірнеше баллға өзгеруі мүмкін.',
       rTitle: 'ҰБТ-2026 шекті баллдары', rLead: 'Шектен төмен болса, грант конкурсына қатыса алмайсыз және ақылы түсе алмайсыз.',
@@ -36,7 +36,7 @@ window.UNI = (() => {
       rSubj: 'Әр пән бойынша минимум', rSubjNote: 'Бір пән минимумнан төмен болса, жалпы балл жоғары болса да конкурсқа жіберілмейді.',
       subj: { history: 'Қазақстан тарихы', mathlit: 'Математикалық сауаттылық', reading: 'Оқу сауаттылығы', profile1: 'Бейіндік пән 1', profile2: 'Бейіндік пән 2' },
       rHow: 'Қалай жұмыс істейді', rHow1: 'Грант жеке мамандыққа емес, білім беру бағдарламалары тобы ішінде конкурспен беріледі.', rHow2: 'Негізгі ҰБТ (мамыр–шілде) — грант пен ақылы оқуға. Қаңтар, наурыз, тамыз — тек ақылы оқуға.', rHow3: 'ЖОО-ның мемлекеттік шектен жоғары өз шегі болуы мүмкін — ол ЖОО бетінде көрсетілген.',
-      src: 'Дереккөздер', srcData: d => `Өту баллдары — 2025 жылғы грант конкурсының қорытындысы (ҰТО деректері, univision.kz жинағы). Жаңартылды ${d}.`,
+      src: 'Дереккөздер', srcData: d => `Грантқа өту балдары — 2025 жылғы конкурс қорытындысы (ҰТО деректері, univision.kz жинағы), оқу ақысы — univision.kz деректері бойынша; жаңартылған күні ${d}. 2026 жылғы шектер — ҚР Ғылым және жоғары білім министрлігінің 2026 жылғы 1 шілдедегі бұйрығы бойынша. Түсер алдында деректерді ЖОО сайтынан тексеріңіз.`,
       search: 'ЖОО атауы', allCities: 'Барлық қалалар', groups: n => `Грантты топтар: ${n}`, price: 'Жылдық оқу ақысы', noPrice: 'бағасы көрсетілмеген', national: 'Ұлттық',
       uBack: 'Барлық ЖОО', uGrant: 'Грант 2025', uRural: 'Ауыл квотасы', uGrants: 'Грант саны', uPaid: 'Ақылы шегі', uNoGroups: 'Бұл ЖОО-ға грант туралы дерек жоқ — ол грант конкурсына қатыспаған болуы мүмкін.', uSrc: 'Толығырақ univision.kz сайтында',
       aTitle: 'ҰБТ-ны қабылдайтын шетел ЖОО-лары', aTurkey: 'Түркия', aBranches: 'Қазақстандағы шетел ЖОО филиалдары', aBranchesLead: 'Көшпей-ақ шетел ЖОО дипломы. Қазақстан мектеп түлектері түседі; барлық жерде дерлік ағылшын тілі керек (IELTS немесе ішкі тест). Нақты талаптар — ЖОО сайтында.',
@@ -84,20 +84,25 @@ window.UNI = (() => {
     let last = null;
     if (X.me()) { try { last = (await X.api('/api/ent')).tests.find(x => !x.flag || x.cleared) || null; } catch {} }
     const combos = Object.keys(D.combos).filter(c => X.meta().combos?.[c]);
-    const st = { combo: last?.combo && D.combos[last.combo] ? last.combo : combos[0], score: last ? last.score : 80, rural: false };
-    try { Object.assign(st, JSON.parse(localStorage.getItem('ba_uni') || '{}')); if (last) { st.combo = D.combos[last.combo] ? last.combo : st.combo; st.score = last.score; } } catch {}
+    // Ничего не подставляем молча: балл — только из пробного ЕНТ (с пометкой), предметы — из пробного, цели или прошлого выбора.
+    const goalCombo = X.me()?.goalCombo;
+    const st = { combo: last?.combo && D.combos[last.combo] ? last.combo : goalCombo && D.combos[goalCombo] ? goalCombo : '', score: last ? last.score : null, rural: false };
+    try { const sv = JSON.parse(localStorage.getItem('ba_uni') || '{}'); if (!st.combo && D.combos[sv.combo]) st.combo = sv.combo; st.rural = !!sv.rural; } catch {}
+    const lastDate = last?.finished_at ? new Date(last.finished_at).toLocaleDateString(X.lang() === 'kk' ? 'kk-KZ' : 'ru-RU') : '';
     body.innerHTML = `<div class="uform">
-        <label class="field">${t().combo}<select id="uc">${combos.map(c => `<option value="${c}">${esc(X.topicName('combo:' + c))}</option>`).join('')}</select></label>
-        <label class="field">${t().score} · ${t().of}<input id="us" type="number" inputmode="numeric" min="0" max="140" value="${st.score}"></label>
+        <label class="field">${t().combo}<select id="uc"><option value="">${t().pickCombo}</option>${combos.map(c => `<option value="${c}">${esc(X.topicName('combo:' + c))}</option>`).join('')}</select></label>
+        <label class="field">${t().score} · ${t().of}<input id="us" type="number" inputmode="numeric" min="0" max="140" placeholder="85" value="${st.score ?? ''}"></label>
         <label class="check"><input id="ur" type="checkbox"${st.rural ? ' checked' : ''}> ${t().rural}</label>
       </div>
-      <p class="hint">${last ? t().fromMock(last.score) : `${X.me() ? t().noMock : t().login} · <a href="/ent" data-link>${t().toMock}</a>`}</p>
-      <h2 class="sr-only">${t().tChance}</h2><div id="uRes" class="ures"></div><p class="hint">${t().chanceNote}</p>${srcNote()}`;
+      <p class="hint">${last ? t().fromMock(last.score, lastDate) : `${t().noMock} · <a href="/ent" data-link>${t().toMock}</a>`}</p>
+      <h2 class="sr-only">${t().tChance}</h2><p class="hint uest">${t().estimate}</p><div id="uRes" class="ures" aria-live="polite"></div><p class="hint">${t().chanceNote}</p>${srcNote()}`;
     $('#uc').value = st.combo;
     const run = () => {
-      st.combo = $('#uc').value; st.score = Math.max(0, Math.min(140, +$('#us').value || 0)); st.rural = $('#ur').checked;
+      st.combo = $('#uc').value; st.rural = $('#ur').checked;
+      const raw = $('#us').value.trim(), v = Number(raw);
+      st.score = raw !== '' && v >= 0 && v <= 140 ? Math.round(v) : null;
       try { localStorage.setItem('ba_uni', JSON.stringify({ combo: st.combo, rural: st.rural })); } catch {}
-      $('#uRes').innerHTML = result(st);
+      $('#uRes').innerHTML = st.combo && st.score != null ? result(st) : `<div class="empty">${t().fill}</div>`;
     };
     ['#uc', '#us', '#ur'].forEach(s => $(s).addEventListener('input', run));
     run();

@@ -73,6 +73,7 @@ window.EDU = (() => {
       roleBack: 'Перейти в режим ученика',
 
       // класс ученика
+      tSeesT: 'Что увидит учитель', tSees: ['ваше имя, логин и аватар', 'баллы пробных ЕНТ — общие и по предметам, рост результата', 'активность за 30 дней: пробные, тренировки, турниры, игры и дату последнего занятия', 'результаты домашних заданий и турниров класса', 'отметки о подозрительном прохождении пробного (например, переключение вкладок)'], tSeesNo: 'Учитель не видит ваши сообщения в личных чатах, почту, телефон и пароль. Он может выдать вам код для сброса пароля и исключить из класса. Выйти из класса можно в любой момент.',
       cTitle: 'Класс', joinTitle: 'Вступить в класс', joinLead: 'Попросите у учителя код класса из 6 символов — тогда учитель увидит вашу подготовку, а вы будете участвовать в турнирах класса.',
       joinPh: 'Код, например K7Q2MX', joinBtn: 'Вступить', teacherLbl: 'Учитель', leave: 'Выйти из класса', leaveAsk: 'Выйти из класса?', mates: 'Одноклассники',
       matesNote: 'Сортировка по активности за 30 дней.', classTours: 'Турниры класса', joinPage: 'Приглашение в класс', joinAsk: 'Вас пригласили в класс', joined: 'Вы в классе',
@@ -168,6 +169,7 @@ window.EDU = (() => {
       delClass: 'Сыныпты жою', delClassAsk: 'Сыныпты жоясыз ба? Оқушылар платформада қалады, бірақ сыныптан шығады.', rename: 'Атауын өзгерту',
       roleBack: 'Оқушы режиміне өту',
 
+      tSeesT: 'Мұғалім нені көреді', tSees: ['атыңыз, логиніңіз және аватарыңыз', 'сынақ ҰБТ балдары — жалпы және пәндер бойынша, нәтиженің өсуі', '30 күндік белсенділік: сынақтар, жаттығулар, турнирлер, ойындар және соңғы сабақ күні', 'сынып үй тапсырмалары мен турнирлерінің нәтижелері', 'сынақты күдікті тапсыру белгілері (мысалы, қойындыларды ауыстыру)'], tSeesNo: 'Мұғалім жеке чаттағы хабарламаларыңызды, поштаңызды, телефоныңызды және құпиясөзіңізді көрмейді. Ол құпиясөзді қалпына келтіру кодын беріп, сыныптан шығара алады. Сыныптан кез келген уақытта шығуға болады.',
       cTitle: 'Сынып', joinTitle: 'Сыныпқа қосылу', joinLead: 'Мұғалімнен 6 таңбалы сынып кодын сұраңыз — сонда мұғалім дайындығыңызды көреді, ал сіз сынып турнирлеріне қатысасыз.',
       joinPh: 'Код, мысалы K7Q2MX', joinBtn: 'Қосылу', teacherLbl: 'Мұғалім', leave: 'Сыныптан шығу', leaveAsk: 'Сыныптан шығасыз ба?', mates: 'Сыныптастар',
       matesNote: '30 күндік белсенділік бойынша сұрыпталған.', classTours: 'Сынып турнирлері', joinPage: 'Сыныпқа шақыру', joinAsk: 'Сізді сыныпқа шақырды', joined: 'Сіз сыныптасыз',
@@ -529,9 +531,11 @@ window.EDU = (() => {
     X.setTitle(P().title); loading();
     const qs = new URLSearchParams(location.search);
     if (qs.get('s') || qs.get('bm')) { history.replaceState({}, '', '/practice'); return session(qs.get('s') || null, qs.get('tp') || null, null, { bookmarks: !!qs.get('bm') }); }
+    if (qs.get('mist')) { history.replaceState({}, '', '/practice'); return session(null); } // «Работа над ошибками» с главной
     let d, resume, bm;
     try { [d, resume, bm] = await Promise.all([X.api('/api/practice'), X.api('/api/practice/resume').catch(() => ({})), X.api('/api/bookmarks').catch(() => ({ list: [] })), loadTheoryKeys()]); } catch { return; }
     const T = P(), rs = resume?.session;
+    if (qs.get('resume') && rs) { history.replaceState({}, '', '/practice'); return session(rs.k, rs.tp, null, { resume: rs }); }
     const acc = (pct, n) => pct == null ? `<span class="muted">${T.notYet}</span>` : `<span class="muted">${T.acc(pct, n)}</span>`;
     const bar = pct => pct == null ? '<div></div>' : `<div class="acc__bar"><i style="width:${pct}%" class="${pctClass(pct)}"></i></div>`;
     const tline = w => `<li class="prow"><div class="prow__name"><b>${esc(X.pick(w.name))}</b><span class="muted">${esc(subj(w.s))} · ${T.acc(w.pct, w.answered)}</span></div>
@@ -543,15 +547,18 @@ window.EDU = (() => {
     X.app.innerHTML = page(`
       <h1>${T.title}</h1><p class="page__lead">${T.lead}</p>
       ${rs ? `<a class="pcont" href="#" id="pResume"><span class="pcont__k">${T.resume}</span><b>${esc(rs.src === 'bm' ? T.bmSession : rs.k ? subj(rs.k) : T.mistakes)}${rs.tpName ? ' · ' + esc(X.pick(rs.tpName)) : ''}</b><span class="muted">${T.resumeOf(rs.i, rs.items.length)}</span><em>${T.resumeBtn} →</em></a>` : ''}
-      <section class="psec"><div class="psec__head"><h2>${T.mistakes}</h2>${d.total ? `<button type="button" class="btn btn--sm" data-s="">${T.mistBtn}</button>` : ''}</div>
+      <section class="psec" id="mistakes"><div class="psec__head"><h2>${T.mistakes}</h2>${d.total ? `<button type="button" class="btn btn--sm" data-s="">${T.mistBtn}</button>` : ''}</div>
         <p class="muted">${T.mistLead(d.total)}</p>
         ${d.total || d.fixed ? `<p class="pstats"><span>${T.fixed(d.fixed)}</span><span>${T.today(d.today)}</span></p>` : `<p><a class="btn btn--ghost btn--sm" href="/ent" data-link>${X.L().navEnt}</a></p>`}</section>
-      ${d.weakTopics?.length ? `<section class="psec"><div class="psec__head"><h2>${T.rec}</h2></div><p class="muted">${T.recLead}</p><ul class="prlist">${d.weakTopics.map(tline).join('')}</ul></section>` : ''}
+      ${d.weakTopics?.length ? `<section class="psec" id="weak"><div class="psec__head"><h2>${T.rec}</h2></div><p class="muted">${T.recLead}</p><ul class="prlist">${d.weakTopics.map(tline).join('')}</ul></section>` : ''}
       <section class="psec" id="subjects"><div class="psec__head"><h2>${T.subjects}</h2></div><p class="muted">${T.subjLead}</p><ul class="psubjs">${order.map(sline).join('')}</ul></section>
       <section class="psec" id="bookmarks"><div class="psec__head"><h2>${T.bm} <span class="muted num">${bm.list.length || ''}</span></h2>${bm.list.length ? `<button type="button" class="btn btn--sm" id="bmGo">${T.bmBtn}</button>` : ''}</div>
         ${bm.list.length ? `<ul class="bmlist">${bm.list.slice(0, 20).map(b => `<li><div><span class="muted">${esc(subj(b.k))}${b.tpName ? ' · ' + esc(X.pick(b.tpName)) : ''}</span><p>${fmtTxt(String(X.pick(b.t) || '').slice(0, 160))}</p></div><button type="button" class="linkbtn" data-unbm="${b.id}">${T.bmRemove}</button></li>`).join('')}</ul>` : `<p class="muted">${T.bmLead}</p>`}</section>
       <p><a href="/plan" data-link>${T.planLink}</a></p>`);
     if (rs) $('#pResume').onclick = e => { e.preventDefault(); session(rs.k, rs.tp, null, { resume: rs }); };
+    // Переход с главной на раздел страницы (#weak, #mistakes, #subjects): прокручиваем к нему и ставим фокус на заголовок.
+    const anchor = location.hash && document.getElementById(location.hash.slice(1));
+    if (anchor) { const h = anchor.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } anchor.scrollIntoView(); }
     X.app.querySelectorAll('[data-s]').forEach(b => b.onclick = () => session(b.dataset.s || null));
     X.app.querySelectorAll('[data-ts]').forEach(b => b.onclick = () => session(b.dataset.ts, b.dataset.tp));
     const bmGo = $('#bmGo'); if (bmGo) bmGo.onclick = () => session(null, null, null, { bookmarks: true });
@@ -813,6 +820,7 @@ window.EDU = (() => {
     let d; try { d = await X.api('/api/class'); } catch { return ''; }
     if (d.now) offset = d.now - Date.now();
     if (!d.class) return `<section class="cjoin"><h2>${t().joinTitle}</h2><p class="muted">${t().joinLead}</p>
+      <details class="tsees"><summary>${t().tSeesT}</summary><ul>${t().tSees.map(x => `<li>${x}</li>`).join('')}</ul><p class="muted">${t().tSeesNo}</p></details>
       <form id="jForm" class="tnew"><label class="field"><span>${t().code}</span><input name="code" maxlength="6" autocapitalize="characters" spellcheck="false" placeholder="${t().joinPh}" required></label><button class="btn">${t().joinBtn}</button></form>
       <p class="form-error" id="jErr" role="alert"></p></section>
       <p style="margin-top:28px" class="muted">${t().becomeTitle}: <a href="/teacher" data-link>${t().tTitle}</a></p>`;
@@ -844,7 +852,7 @@ window.EDU = (() => {
     let d; try { d = await X.api(`/api/class/lookup/${encodeURIComponent(code)}`); } catch (x) { X.app.innerHTML = page(`<h1>${errText(x)}</h1><p style="margin-top:20px"><a class="btn" href="/me/class" data-link>${t().cTitle}</a></p>`); return; }
     const c = d.class, me = X.me();
     X.app.innerHTML = page(`<div class="tbig"><p class="muted">${t().joinAsk}</p><h1>${esc(c.name)}</h1><p class="page__lead">${esc([schoolName(c.school), X.cityName(c.city)].filter(Boolean).join(', '))}<br>${t().teacherLbl}: ${esc(c.teacher)}</p>
-      ${me.role === 'teacher' ? `<p class="form-error">${t().err.teacherJoin}</p>` : `<button class="btn btn--lg" id="jYes">${t().joinBtn}</button>`}<p class="form-error" id="jErr"></p></div>`);
+      ${me.role === 'teacher' ? `<p class="form-error">${t().err.teacherJoin}</p>` : `<div class="tsees tsees--open"><h2>${t().tSeesT}</h2><ul>${t().tSees.map(x => `<li>${x}</li>`).join('')}</ul><p class="muted">${t().tSeesNo}</p></div><button class="btn btn--lg" id="jYes">${t().joinBtn}</button>`}<p class="form-error" id="jErr"></p></div>`);
     const y = $('#jYes');
     if (y) y.onclick = async () => { try { const r = await X.api('/api/class/join', { method: 'POST', body: { code } }); X.setMe(r.user); X.toast(t().joined); X.go('/me/class'); } catch (x) { $('#jErr').textContent = errText(x); } };
   }

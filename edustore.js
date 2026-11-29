@@ -121,6 +121,7 @@ function memory(db, save) {
 
     async fixedIds(pid) { return db.fixed[pid] || []; },
     async addFixed(pid, ids) { const s = new Set(db.fixed[pid] || []); ids.forEach(i => s.add(i)); db.fixed[pid] = [...s]; save(); },
+    async unfix(pid, id) { if (db.fixed[pid]) { db.fixed[pid] = db.fixed[pid].filter(x => x !== id); save(); } },
     async logPractice(pid, n, correct) { db.practice.push({ player_id: pid, n, correct, created_at: new Date().toISOString() }); save(); },
     async mistakeSources(pid) {
       const mocks = Object.values(db.mocks || {}).filter(t => t.player_id === pid && t.finished_at).sort((a, b) => b.finished_at.localeCompare(a.finished_at)).slice(0, 15).map(t => ({ sections: t.sections, answers: t.answers || {}, at: t.finished_at }));
@@ -371,6 +372,7 @@ function pg(q) {
 
     async fixedIds(pid) { return (await q('select qid from practice_fixed where player_id=$1', [pid])).rows.map(r => r.qid); },
     async addFixed(pid, ids) { if (ids.length) await q('insert into practice_fixed (player_id, qid) select $1, unnest($2::text[]) on conflict do nothing', [pid, ids]); },
+    async unfix(pid, id) { await q('delete from practice_fixed where player_id=$1 and qid=$2', [pid, id]); },
     async logPractice(pid, n, correct) { await q('insert into practice_log (player_id, n, correct) values ($1,$2,$3)', [pid, n, correct]); },
     async mistakeSources(pid) {
       const [m, e] = await Promise.all([

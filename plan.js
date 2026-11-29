@@ -71,6 +71,6 @@ module.exports = function (app, { db, auth, wrap, edu, BANK }) {
     const p = pid ? await db.get(pid) : null;
     if (!p || !p.username) return res.status(404).json({ error: 'notfound' });
     res.set('X-Robots-Tag', 'noindex, nofollow');
-    res.json({ name: p.name, school: p.school, city: p.city, ...(await summary(p)) });
+    res.json({ name: p.name, school: p.school, city: p.city, names: Object.fromEntries(Object.entries(BANK).map(([k, v]) => [k, v.name])), ...(await summary(p)) });
   }));
 };

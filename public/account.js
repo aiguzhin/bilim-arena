@@ -123,7 +123,7 @@ window.ACC = (() => {
       const pct = best == null ? 0 : Math.min(100, Math.round(best / u.goal * 100));
       goal = `<div class="goal__nums"><b class="num">${u.goal}</b><span>/ 140</span>${u.goalCombo ? `<em>${X.esc(X.topicName('combo:' + u.goalCombo))}</em>` : ''}</div>
         <div class="goal__bar"><i style="width:${pct}%"></i></div>
-        <p class="goal__note">${best == null ? A().goalNoMock : `${A().goalBest(best)} · ${best >= u.goal ? A().goalDone : A().goalLeft(u.goal - best)}`}</p>`;
+        <p class="goal__note">${best == null ? A().goalNoMock : `${A().goalBest(best)} · ${best >= u.goal ? A().goalDone : A().goalLeft(u.goal - best)}`} · <button type="button" class="linkbtn" id="goalEdit">${X.lang() === 'kk' ? 'Өзгерту' : 'Изменить'}</button></p>`;
     }
     X.app.innerHTML = shell(u, 'profile', `
       <section class="goal">
@@ -149,11 +149,41 @@ window.ACC = (() => {
           <a href="/play?mode=solo&topic=${x.subject}" data-link class="acc__train">${L.train}</a>
         </li>`).join('')}</ul>` : `<div class="empty">${L.subjectsEmpty}<br><a href="/play" data-link class="btn">${L.play}</a></div>`}`);
     bindShell();
-    const gs = $('#goalSet'); if (gs) gs.onclick = () => editProfile('goal');
+    if (new URLSearchParams(location.search).has('edit')) { history.replaceState({}, '', '/me'); editProfile(); } // из настроек приватности
+    const gs = $('#goalSet'); if (gs) gs.onclick = () => goalForm(u);
+    const ge = $('#goalEdit'); if (ge) ge.onclick = () => goalForm(u);
     if (!u.google) X.googleButton($('#gLinkBox'), async credential => {
       try { const r = await X.api('/api/google/link', { method: 'POST', body: { credential } }); X.setMe(r.user); X.toast(L.gLinkedToast); viewProfile(); }
       catch (x) { $('#gLinkError').textContent = L.err[x.code] || L.err.server; }
     });
+  }
+
+  // Короткая форма цели: только баллы и (по желанию) комбинация — без общего редактора профиля.
+  function goalForm(u) {
+    const box = $('.goal'); if (!box) return;
+    const kk = X.lang() === 'kk', combos = Object.keys(X.meta().combos || {});
+    box.querySelector('.goal__nums')?.remove(); box.querySelector('.goal__bar')?.remove();
+    box.querySelectorAll('.goal__note, .goal > p.muted, #goalSet').forEach(el => el.remove());
+    box.insertAdjacentHTML('beforeend', `<form class="goalf" id="goalForm" novalidate>
+      <label class="field"><span>${A().fGoal}</span><input name="goal" type="number" min="50" max="140" step="1" inputmode="numeric" required placeholder="${A().fGoalPh}" value="${u.goal ?? ''}"><small>${kk ? 'Максимум — 140 балл. Сынақ ҰБТ-дан кейін қанша балл жетпейтінін көрсетеміз.' : 'Максимум — 140 баллов. После пробного ЕНТ покажем, сколько осталось добрать.'}</small></label>
+      <label class="field"><span>${A().fCombo}</span><select name="goalCombo"><option value="">${A().fComboNone}</option>${combos.map(c => `<option value="${c}" ${u.goalCombo === c ? 'selected' : ''}>${X.esc(X.topicName('combo:' + c))}</option>`).join('')}</select></label>
+      <p class="form-error" role="alert" id="goalErr"></p>
+      <div class="goalf__btns"><button class="btn btn--sm" id="goalSave">${kk ? 'Сақтау' : 'Сохранить'}</button><button type="button" class="btn btn--ghost btn--sm" id="goalCancel">${X.L().cancel}</button>${u.goal ? `<button type="button" class="linkbtn" id="goalClear">${kk ? 'Мақсатты алып тастау' : 'Убрать цель'}</button>` : ''}</div>
+    </form>`);
+    const f = $('#goalForm'), save = async goal => {
+      const r = await X.api('/api/me/extra', { method: 'PATCH', body: { bio: u.bio || '', goal, goalCombo: f.goalCombo.value, avatar: u.avatar || '' } });
+      X.setMe(r.user); viewProfile();
+    };
+    f.goal.focus();
+    $('#goalCancel').onclick = () => viewProfile();
+    const clr = $('#goalClear'); if (clr) clr.onclick = () => save('').catch(() => {});
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const v = Number(f.goal.value);
+      if (!(v >= 50 && v <= 140)) { $('#goalErr').textContent = X.L().err.goal || A().fGoalPh; f.goal.setAttribute('aria-invalid', 'true'); f.goal.setAttribute('aria-describedby', 'goalErr'); return f.goal.focus(); }
+      $('#goalSave').disabled = true;
+      try { await save(Math.round(v)); } catch (x) { $('#goalErr').textContent = X.L().err[x.code] || X.L().err.server; $('#goalSave').disabled = false; }
+    };
   }
 
   // ---------- результаты ЕНТ ----------
@@ -265,8 +295,8 @@ window.ACC = (() => {
         <label class="field"><span>${A().fSchool}</span><input name="school" maxlength="60" required value="${X.esc(schoolName(u.school))}"></label>
       </div>
       <div class="pe__row">
-        <label class="field"><span>${X.L().fBirth}</span><input name="birth" type="date" required value="${u.birthDate || ''}" max="${new Date(Date.now() - 10 * 365.25 * 864e5).toISOString().slice(0, 10)}"></label>
-        <label class="field"><span>${X.L().fPhone}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" required placeholder="+7 7__ ___ __ __" value="${X.esc(u.phone || '')}"></label>
+        <label class="field"><span>${X.L().fBirth}</span><input name="birth" type="date" value="${u.birthDate || ''}" max="${new Date(Date.now() - 10 * 365.25 * 864e5).toISOString().slice(0, 10)}"></label>
+        <label class="field"><span>${X.L().fPhone}</span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+7 7__ ___ __ __" value="${X.esc(u.phone || '')}"></label>
       </div>
       <label class="field"><span>${A().fBio}</span><textarea name="bio" maxlength="160" rows="2" placeholder="${A().fBioPh}">${X.esc(u.bio)}</textarea></label>
       <div class="pe__row">
@@ -342,12 +372,16 @@ window.ACC = (() => {
         <div class="combos">${Object.keys(X.meta().combos).map(c => `<label><input type="radio" name="combo" value="${c}" ${(u.goalCombo || ls.get('ba_ent_combo')) === c ? 'checked' : ''}><div class="opt">${X.esc(X.topicName('combo:' + c))}</div></label>`).join('')}</div>
       </section>`;
     const PV = X.lang() === 'kk' ? {
-      privTitle: 'Құпиялылық', seen: 'Басқаларға көрінетіні: аты, логин, мектеп пен қала, аватар және рейтингтегі нәтижелер. Туған күні мен телефонды ешкім көрмейді.',
+      privTitle: 'Құпиялылық', seen: 'Басқаларға көрінетіні: аты немесе лақап аты, логин, аватар, сондай-ақ көрсетсеңіз — мектеп пен қала. Рейтингте тек төмендегі баптау қосулы болса көрінесіз. Пошта, туған күн мен телефонды ешкім көрмейді.',
+      nameRow: 'Аты немесе лақап аты', placeRow: 'Мектеп пен қала', placeHint: 'Көрсетпеуге болады — өрістерді бос қалдырыңыз.', change: 'Өзгерту',
+      dmTitle: 'Маған кім жаза алады', dmAll: 'Барлық оқушылар', dmFr: 'Тек достарым', dmHint: 'Тек достар — қауіпсіз нұсқа: бейтаныс адамдар жеке хат жаза алмайды. Сынып пен мектеп чаттары бұрынғыдай жұмыс істейді.',
       ratingOn: 'Мені оқушылар рейтингінде көрсету', ratingHint: 'Өшірсеңіз, атыңыз тізімдерде шықпайды. Нәтижеңіз мектептің орташа балына есептеледі, бірақ атыңыз көрсетілмейді.',
       dm: 'Маған тек достарым жаза алады', recTitle: 'Қалпына келтіру коды', recText: 'Құпиясөзді ұмытсаңыз, осы кодпен жаңасын қоя аласыз. Кодты жазып алыңыз немесе скриншот жасаңыз — ол бір рет қана көрсетіледі.',
       recHas: d => `Код ${d} жасалған.`, recNone: 'Код әлі жасалмаған.', recBtn: 'Код жасау', recNew: 'Жаңа код жасау (ескісі жарамсыз болады)', recShow: 'Сіздің кодыңыз:', recCopy: 'Көшіру', copied: 'Көшірілді'
     } : {
-      privTitle: 'Приватность', seen: 'Другим видны: имя, логин, школа и город, аватар и результаты в рейтингах. Дату рождения и телефон не видит никто.',
+      privTitle: 'Приватность', seen: 'Другим видны: имя или ник, логин, аватар, а также школа и город, если вы их указали. В рейтингах вы видны, только если включена настройка ниже. Почту, дату рождения и телефон не видит никто.',
+      nameRow: 'Имя или ник', placeRow: 'Школа и город', placeHint: 'Можно не показывать — оставьте поля пустыми.', change: 'Изменить',
+      dmTitle: 'Кто может писать мне', dmAll: 'Все ученики', dmFr: 'Только друзья', dmHint: '«Только друзья» — безопасный вариант: незнакомые люди не смогут написать вам в личные сообщения. Чаты класса и школы работают как раньше.',
       ratingOn: 'Показывать меня в рейтинге учеников', ratingHint: 'Если выключить, ваше имя не появится в списках. Результат учитывается в среднем балле школы без имени.',
       dm: 'Писать мне могут только друзья', recTitle: 'Код восстановления', recText: 'Если забудете пароль, с этим кодом можно задать новый. Запишите код или сделайте скриншот — он показывается один раз.',
       recHas: d => `Код создан ${d}.`, recNone: 'Код ещё не создан.', recBtn: 'Создать код', recNew: 'Создать новый код (старый перестанет работать)', recShow: 'Ваш код:', recCopy: 'Скопировать', copied: 'Скопировано'
@@ -355,7 +389,15 @@ window.ACC = (() => {
     if (sub === 'account') body = `
       <section class="sgroup"><h2>${PV.privTitle}</h2><p class="muted">${PV.seen}</p>
         <label class="scheck"><input type="checkbox" id="pvRating" ${u.settings?.rating === 'hide' ? '' : 'checked'}><span><b>${PV.ratingOn}</b><small class="muted">${PV.ratingHint}</small></span></label>
-        <label class="scheck"><input type="checkbox" id="pvDm" ${u.settings?.dm === 'friends' ? 'checked' : ''}><span><b>${PV.dm}</b></span></label>
+        <dl class="pvlist">
+          <div><dt>${PV.nameRow}</dt><dd><span>${X.esc(u.name)} · <a href="/me?edit=1" data-link>${PV.change}</a></span></dd></div>
+          <div><dt>${PV.placeRow}</dt><dd><span>${u.school || u.city ? X.esc([u.school, u.city && X.cityName(u.city)].filter(Boolean).join(', ')) : '—'} · <a href="/me?edit=1" data-link>${PV.change}</a></span><small class="muted">${PV.placeHint}</small></dd></div>
+        </dl>
+        <fieldset class="field pvdm"><legend>${PV.dmTitle}</legend>
+          <label class="radio"><input type="radio" name="pvDm" value="friends" ${u.settings?.dm === 'friends' ? 'checked' : ''}> <span>${PV.dmFr}</span></label>
+          <label class="radio"><input type="radio" name="pvDm" value="all" ${u.settings?.dm === 'friends' ? '' : 'checked'}> <span>${PV.dmAll}</span></label>
+          <small class="muted">${PV.dmHint}</small>
+        </fieldset>
       </section>
       <section class="sgroup"><h2>${PV.recTitle}</h2><p class="muted">${PV.recText}</p><p class="hint" id="recState"></p>
         <div id="recCode" hidden></div>
@@ -400,7 +442,7 @@ window.ACC = (() => {
       catch (x) { $('#passErr').textContent = L.err[x.code] || L.err.server; }
     };
     const pvR = $('#pvRating'); if (pvR) pvR.onchange = () => saveSetting({ rating: pvR.checked ? 'show' : 'hide' }).then(() => X.toast(A().saved));
-    const pvD = $('#pvDm'); if (pvD) pvD.onchange = () => saveSetting({ dm: pvD.checked ? 'friends' : 'all' }).then(() => X.toast(A().saved));
+    X.app.querySelectorAll('input[name=pvDm]').forEach(r => r.onchange = () => saveSetting({ dm: r.value }).then(() => X.toast(A().saved)));
     const recBtn = $('#recBtn');
     if (recBtn) {
       const state = r => { $('#recState').textContent = r.has ? PV.recHas(fmtDate(new Date(r.at).toISOString(), X.lang(), true)) : PV.recNone; recBtn.textContent = r.has ? PV.recNew : PV.recBtn; };

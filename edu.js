@@ -579,9 +579,15 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
   }));
 
   // ---------- работа над ошибками ----------
+  async function notePracticeMistake(pid, id) {
+    const list = ((await db.kvGet('pmist:' + pid))?.val?.ids || []).filter(x => x !== id);
+    await db.kvSet('pmist:' + pid, { ids: [...list, id].slice(-500) });
+    await db.unfix(pid, id); // ошибся снова — задание возвращается в список
+  }
   async function mistakeMap(pid) {
-    const [src, fixed] = await Promise.all([db.mistakeSources(pid), db.fixedIds(pid)]);
+    const [src, fixed, pm] = await Promise.all([db.mistakeSources(pid), db.fixedIds(pid), db.kvGet('pmist:' + pid)]);
     const done = new Set(fixed), out = new Map();
+    for (const id of (pm?.val?.ids || []).slice().reverse()) if (mock.byId.has(id) && !done.has(id) && !out.has(id)) out.set(id, id.split(':')[0]);
     for (const m of src.mocks) for (const x of mock.mistakes(m.sections, m.answers)) if (!done.has(x.id) && !out.has(x.id)) out.set(x.id, x.id.split(':')[0]);
     for (const e of src.entries) e.items.forEach((it, i) => {
       const q = mock.byId.get(it.id), a = e.answers?.[i];
@@ -655,6 +661,8 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
     const answer = mock.cleanAnswers(sec, { 'x.0': req.body?.answer })['x.0'];
     const v = mock.view(it, true, answer);
     if (v.got === v.max) await db.addFixed(req.player.id, [id]);
+    // Ошибка в тематической тренировке попадает в «Работу над ошибками» (kv['pmist:<id>'], последние 500).
+    else if (!req.body?.hw) await notePracticeMistake(req.player.id, id);
     const sk = id.split(':')[0];
     if (q.tp) await db.topicAdd(req.player.id, `${sk}:${q.tp}`, v.got === v.max).catch(() => {});
     const ti = v.got < v.max ? TOPICS.info(sk, q.tp) : null;

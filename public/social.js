@@ -41,10 +41,10 @@ window.SOC = (() => {
 
   // ---------- приглашения ----------
   const IVT = {
-    ru: { tab: 'Пригласить', lead: 'Отправьте ссылку однокласснику. Когда он зарегистрируется по ней, вы увидите его здесь и получите значок.', copy: 'Скопировать', copied: 'Ссылка скопирована', more: 'Ещё…',
+    ru: { tab: 'Пригласить', lead: 'Отправьте ссылку однокласснику. Когда он зарегистрируется по ней, вы увидите его здесь и получите значок.', privacy: 'В ссылке есть ваш логин. Получатель увидит стартовый экран Bilim Arena — ваших результатов и профиля он не увидит, пока не войдёт и вы не станете друзьями. Ссылку отправляете только вы сами — сайт ничего не рассылает.', reqNote: 'Другу после принятия заявки будет видно, когда вы в сети; он сможет звать вас на дуэль и писать вам. Удалить из друзей можно в любой момент.', copy: 'Скопировать', copied: 'Ссылка скопирована', more: 'Ещё…',
       short: 'Готовлюсь к ЕНТ на Bilim Arena — пробный ЕНТ, баттлы и шанс на грант. Присоединяйся!', msg: l => `Готовлюсь к ЕНТ на Bilim Arena — пробный ЕНТ, баттлы и шанс на грант. Присоединяйся: ${l}`,
       invited: 'Пришли по ссылке', active: 'Уже занимаются', badges: 'Значки: «Позвал друга» — 1, «Своя команда» — 5, «Амбассадор» — 20 приглашённых.', none: 'Пока никто не пришёл по вашей ссылке.', isActive: 'занимается', isNew: 'новичок' },
-    kk: { tab: 'Шақыру', lead: 'Сілтемені сыныптасыңызға жіберіңіз. Ол сілтеме арқылы тіркелгенде, осында көрінеді және сіз белгі аласыз.', copy: 'Көшіру', copied: 'Сілтеме көшірілді', more: 'Тағы…',
+    kk: { tab: 'Шақыру', lead: 'Сілтемені сыныптасыңызға жіберіңіз. Ол сілтеме арқылы тіркелгенде, осында көрінеді және сіз белгі аласыз.', privacy: 'Сілтемеде логиніңіз бар. Алушы Bilim Arena-ның бастапқы бетін көреді — ол кіріп, сіз дос болмайынша нәтижелеріңіз бен профиліңізді көрмейді. Сілтемені тек өзіңіз жібересіз — сайт ештеңе таратпайды.', reqNote: 'Өтінімді қабылдағаннан кейін досыңыз сіздің желіде екеніңізді көреді, жекпе-жекке шақырып, сізге жаза алады. Достардан кез келген уақытта шығаруға болады.', copy: 'Көшіру', copied: 'Сілтеме көшірілді', more: 'Тағы…',
       short: 'Bilim Arena-да ҰБТ-ға дайындалып жүрмін — сынақ ҰБТ, баттлдар және грант мүмкіндігі. Қосыл!', msg: l => `Bilim Arena-да ҰБТ-ға дайындалып жүрмін — сынақ ҰБТ, баттлдар және грант мүмкіндігі. Қосыл: ${l}`,
       invited: 'Сілтемемен келді', active: 'Дайындалып жүр', badges: 'Белгілер: «Досын шақырды» — 1, «Өз командасы» — 5, «Амбассадор» — 20 шақырылған.', none: 'Сілтемеңізбен әзірге ешкім келген жоқ.', isActive: 'дайындалуда', isNew: 'жаңа' }
   };
@@ -74,7 +74,7 @@ window.SOC = (() => {
     if (tab === 'invite') {
       let v; try { v = await X.api('/api/me/invite'); } catch { return; }
       const msg = IV().msg(v.link);
-      body.innerHTML = `<section class="inv"><p>${IV().lead}</p>
+      body.innerHTML = `<section class="inv"><p>${IV().lead}</p><p class="muted">${IV().privacy}</p>
         <div class="pl-link"><input readonly value="${esc(v.link)}" id="ivUrl" aria-label="${IV().tab}"><button class="btn btn--sm" id="ivCopy">${IV().copy}</button></div>
         <div class="inv__share"><a class="btn btn--ghost btn--sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">WhatsApp</a><a class="btn btn--ghost btn--sm" target="_blank" rel="noopener" href="https://t.me/share/url?url=${encodeURIComponent(v.link)}&text=${encodeURIComponent(IV().short)}">Telegram</a>${navigator.share ? `<button class="btn btn--ghost btn--sm" id="ivShare">${IV().more}</button>` : ''}</div>
         <div class="pl-tiles inv__tiles"><div class="pl-tile"><span>${IV().invited}</span><b>${v.invited}</b></div><div class="pl-tile"><span>${IV().active}</span><b>${v.active}</b></div></div>
@@ -93,7 +93,7 @@ window.SOC = (() => {
         + (d.outgoing.length ? `<h2 class="fh">${t().outgoing}</h2><ul class="flist">${d.outgoing.map(u => row(u, `<button class="btn btn--sm btn--ghost" data-rm="${esc(u.username)}">${t().cancel}</button>`)).join('')}</ul>` : '');
     } else {
       body.innerHTML = `<label class="fsearch"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <input id="fQ" type="search" placeholder="${t().findPh}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><div id="fRes"><p class="muted fsmall">${t().findHint}</p></div>`;
+        <input id="fQ" type="search" placeholder="${t().findPh}" autocomplete="off" autocapitalize="none" spellcheck="false"></label><div id="fRes"><p class="muted fsmall">${t().findHint}</p></div><p class="muted fsmall">${IV().reqNote}</p>`;
       let timer;
       const run = async () => {
         const qv = $('#fQ').value.trim();

@@ -283,9 +283,10 @@ async function noteReferral(row, ref) {
 }
 
 // Согласие на показ имени и школы в рейтингах — по желанию; без него ученик скрыт из списков (можно включить в настройках).
+// Новым аккаунтам по умолчанию личные сообщения — только от друзей (меняется в настройках приватности).
 async function applyRatingChoice(row, consent) {
-  if (consent === true) return row;
-  return (await db.saveSettings(row.id, { ...(row.settings || {}), rating: 'hide' })) || row;
+  const st = { ...(row.settings || {}), dm: 'friends', ...(consent === true ? {} : { rating: 'hide' }) };
+  return (await db.saveSettings(row.id, st)) || row;
 }
 
 app.post('/api/register', wrap(async (req, res) => {
@@ -370,7 +371,12 @@ app.post('/api/me/logout-all', auth, wrap(async (req, res) => { await db.dropSes
 
 app.delete('/api/me', auth, wrap(async (req, res) => {
   if (String(req.body?.confirm || '').trim().toLowerCase() !== req.player.username) return res.status(400).json({ error: 'confirm' });
-  await db.deleteAccount(req.player.id);
+  const pid = req.player.id;
+  // Личные записи в kv не связаны с таблицей игроков — чистим их явно. Ссылка для родителей перестаёт работать.
+  const ptoken = (await db.kvGet('parentOf:' + pid).catch(() => null))?.val?.token;
+  if (ptoken) await db.kvSet('parent:' + ptoken, { pid: null }).catch(() => {});
+  await Promise.all(['pmist:', 'consent:', 'bm:', 'ps:', 'plan:', 'parentOf:', 'push:', 'ref:', 'refs:'].map(k => db.kvSet(k + pid, null).catch(() => {})));
+  await db.deleteAccount(pid);
   res.json({ ok: true });
 }));
 

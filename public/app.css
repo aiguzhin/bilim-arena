@@ -2240,3 +2240,42 @@ input[aria-invalid="true"]:not([type=checkbox]):not([type=radio]) { border-color
   .start__facts { display: none; }
 }
 @media (max-width: 900px) { .start__brand { display: none; } }
+
+/* Главная ученика: четыре точки входа, первая — главная. */
+.hgo { list-style: none; margin: 28px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.hgo li { display: flex; }
+.hgo a { flex: 1; display: flex; align-items: flex-start; gap: 14px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; background: var(--card); }
+.hgo a:hover { border-color: var(--blue); }
+.hgo i { color: var(--link); display: grid; place-items: center; flex: none; margin-top: 2px; }
+.hgo span { display: grid; gap: 4px; min-width: 0; }
+.hgo b { font-size: 16.5px; color: var(--heading); }
+.hgo small { font-size: 14px; color: var(--ink-3); line-height: 1.4; }
+.hgo__main { grid-column: 1 / -1; }
+.hgo__main a { background: var(--blue); border-color: var(--blue); padding: 20px 22px; }
+.hgo__main a, .hgo__main b, .hgo__main i { color: #fff; }
+.hgo__main small { color: rgba(255,255,255,.86); font-size: 15px; }
+.hgo__main a:hover { background: color-mix(in srgb, var(--blue) 88%, #000); }
+@media (max-width: 700px) { .hgo { grid-template-columns: 1fr; gap: 8px; } }
+.goalf { display: grid; gap: 12px; margin-top: 12px; max-width: 420px; }
+.goalf__btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.pl-pv { margin-top: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; }
+.pl-pv h3 { font-size: 16px; margin: 0 0 8px; }
+.pl-pv ul { margin: 0 0 10px; padding-left: 20px; }
+.pl-pv p { margin: 0 0 10px; font-size: 14.5px; }
+.pvlist { margin: 12px 0; display: grid; gap: 0; }
+.pvlist > div { display: grid; grid-template-columns: 180px 1fr; gap: 4px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.pvlist dt { font-weight: 600; }
+.pvlist dd { margin: 0; display: grid; gap: 2px; }
+.pvlist dd small { font-size: 13px; }
+.pvdm { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pvdm .radio { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 400; }
+@media (max-width: 560px) { .pvlist > div { grid-template-columns: 1fr; } }
+.tsees { margin: 12px 0 16px; text-align: left; }
+.tsees summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; color: var(--link); }
+.tsees ul { margin: 8px 0; padding-left: 20px; }
+.tsees li { margin: 4px 0; }
+.tsees p { font-size: 14.5px; margin: 8px 0 0; }
+.tsees--open { max-width: 560px; margin: 20px auto; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; }
+.tsees--open h2 { font-size: 17px; margin: 0 0 6px; }
+.goalf, .goalf .field { min-width: 0; }
+.goalf input, .goalf select { width: 100%; max-width: 100%; box-sizing: border-box; }

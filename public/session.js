@@ -7,7 +7,7 @@ window.SES = (() => {
       title: 'Запись на пробный ЕНТ', lead: 'Тест проходит в одно время для всех: общий старт, 4 часа, общий финиш. Результат — сертификат с баллами по каждому предмету.',
       steps: ['Личные данные', 'Предметы', 'Язык', 'Дата и время', 'Подтверждение'],
       next: 'Далее', back: 'Назад', confirm: 'Записаться', saveChange: 'Сохранить изменения',
-      s1lead: 'Данные берутся из профиля. Проверьте, что всё верно: они попадут в пропуск и сертификат.',
+      s1lead: 'Данные берутся из профиля. Проверьте их до записи: они попадут в пропуск и сертификат.', inTicket: 'в пропуске', inCert: 'в сертификате', empty: 'не указано', notIn: 'Логин, почта, дата рождения и телефон в пропуск и сертификат не попадают. Номер ИКТ — тренировочный, его выдаст сайт при записи.',
       fio: 'Фамилия, имя', birth: 'Дата рождения', phone: 'Телефон', school: 'Школа', city: 'Город', login: 'Логин', fix: 'Исправить в профиле', dataOk: 'Данные верны',
       s2lead: 'Выберите пару профильных предметов. Обязательные предметы есть у всех:', mandatory: 'История Казахстана · Математическая грамотность · Грамотность чтения',
       s3lead: 'На каком языке вы будете сдавать тест?', langs: { kk: 'Қазақ тілі', ru: 'Русский язык', en: 'English' },
@@ -48,7 +48,7 @@ window.SES = (() => {
       title: 'Сынақ ҰБТ-ға тіркелу', lead: 'Тест барлығы үшін бір уақытта өтеді: ортақ басталу, 4 сағат, ортақ аяқталу. Нәтиже — әр пән бойынша балдары бар сертификат.',
       steps: ['Жеке деректер', 'Пәндер', 'Тіл', 'Күні мен уақыты', 'Растау'],
       next: 'Келесі', back: 'Артқа', confirm: 'Тіркелу', saveChange: 'Өзгерістерді сақтау',
-      s1lead: 'Деректер профильден алынады. Бәрі дұрыс екенін тексеріңіз: олар рұқсатнамаға және сертификатқа енеді.',
+      s1lead: 'Деректер профильден алынады. Тіркелмес бұрын тексеріңіз: олар рұқсатнамаға және сертификатқа енеді.', inTicket: 'рұқсатнамада', inCert: 'сертификатта', empty: 'көрсетілмеген', notIn: 'Логин, пошта, туған күн және телефон рұқсатнама мен сертификатқа енбейді. ТЖК нөмірі — жаттығу нөмірі, оны тіркелгенде сайт береді.',
       fio: 'Тегі, аты', birth: 'Туған күні', phone: 'Телефон', school: 'Мектеп', city: 'Қала', login: 'Логин', fix: 'Профильде түзету', dataOk: 'Деректер дұрыс',
       s2lead: 'Бейіндік пәндер жұбын таңдаңыз. Міндетті пәндер барлығында бар:', mandatory: 'Қазақстан тарихы · Математикалық сауаттылық · Оқу сауаттылығы',
       s3lead: 'Тестті қай тілде тапсырасыз?', langs: { kk: 'Қазақ тілі', ru: 'Орыс тілі', en: 'English' },
@@ -182,11 +182,13 @@ window.SES = (() => {
     const draw = () => {
       const steps = t().steps.map((n, i) => `<li class="${i + 1 === st.step ? 'is-cur' : i + 1 < st.step ? 'is-done' : ''}"><span>${i + 1 < st.step ? '✓' : i + 1}</span><b>${n}</b></li>`).join('');
       let body = '';
+      // Шаг 1: ровно те данные профиля, которые попадут в пропуск и сертификат, — с пометкой, куда именно.
       if (st.step === 1) body = `<p class="muted">${t().s1lead}</p><dl class="rdata">
-          <div><dt>${t().fio}</dt><dd>${esc(p.name)}</dd></div>${p.birthDate ? `<div><dt>${t().birth}</dt><dd>${fmtDate(p.birthDate + 'T12:00:00Z', X.lang(), true)}</dd></div>` : ''}
-          ${p.phone ? `<div><dt>${t().phone}</dt><dd>${esc(p.phone)}</dd></div>` : ''}${p.school ? `<div><dt>${t().school}</dt><dd>${esc(schoolName(p.school))}</dd></div>` : ''}
-          <div><dt>${t().city}</dt><dd>${esc(X.cityName(p.city))}</dd></div><div><dt>${t().login}</dt><dd>@${esc(p.username)}</dd></div></dl>
-          <a href="/me" data-link class="fsmall">${t().fix}</a>
+          <div><dt>${t().fio}</dt><dd>${esc(p.name)} <small class="muted">· ${t().inTicket}, ${t().inCert}</small></dd></div>
+          <div><dt>${t().school}</dt><dd>${p.school ? esc(schoolName(p.school)) : `<span class="muted">${t().empty}</span>`} <small class="muted">· ${t().inCert}</small></dd></div>
+          <div><dt>${t().city}</dt><dd>${p.city ? esc(X.cityName(p.city)) : `<span class="muted">${t().empty}</span>`} <small class="muted">· ${t().inCert}</small></dd></div></dl>
+          <p class="muted fsmall">${t().notIn}</p>
+          <a href="/me?edit=1" data-link class="fsmall">${t().fix}</a>
           <label class="check" style="margin-top:16px"><input type="checkbox" id="rOk" ${st.ok ? 'checked' : ''}> <span>${t().dataOk}</span></label>`;
       else if (st.step === 2) body = `<p class="muted">${t().s2lead}</p><p class="rmand">${t().mandatory}</p>
           <div class="combos combos--ent rcombos">${Object.keys(X.meta().combos).map(c => `<label><input type="radio" name="rc" value="${c}" ${c === st.combo ? 'checked' : ''}><div class="opt">${esc(comboName(c))}</div></label>`).join('')}</div>`;
