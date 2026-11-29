@@ -124,8 +124,9 @@ function memoryStore() {
       const players = Object.values(db.players);
       return {
         users: players.length,
-        schools: new Set(players.map(p => `${p.school}|${p.city}`)).size,
-        cities: new Set(players.map(p => p.city)).size,
+        // Только заполненные школа и город: пустые значения не считаем «школой» или «городом».
+        schools: new Set(players.filter(p => p.school && p.city).map(p => `${p.school}|${p.city}`)).size,
+        cities: new Set(players.filter(p => p.city).map(p => p.city)).size,
         games: db.games.length,
         answers: Object.values(db.subj).reduce((n, s) => n + s.answered, 0)
       };
@@ -281,8 +282,8 @@ function pgStore(url) {
     async siteStats() {
       const r = (await q(`select
         (select count(*) from players)::int as users,
-        (select count(distinct (school, city)) from players)::int as schools,
-        (select count(distinct city) from players)::int as cities,
+        (select count(distinct (school, city)) from players where coalesce(school, '') <> '' and coalesce(city, '') <> '')::int as schools,
+        (select count(distinct city) from players where coalesce(city, '') <> '')::int as cities,
         (select count(*) from games)::int as games,
         (select coalesce(sum(answered),0) from subject_stats)::int as answers`)).rows[0];
       return r;

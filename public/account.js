@@ -110,7 +110,7 @@ window.ACC = (() => {
   // ---------- профиль ----------
   async function viewProfile() {
     X.setTitle(A().tabProfile);
-    let d; try { d = await X.api('/api/me'); } catch { return; }
+    let d; try { d = await X.api('/api/me'); } catch (x) { return window.BA_LOADFAIL(x); }
     const u = d.user; X.setMe(u);
     const L = X.L();
     const answered = d.subjects.reduce((n, x) => n + x.answered, 0), right = d.subjects.reduce((n, x) => n + x.correct, 0);
@@ -191,7 +191,7 @@ window.ACC = (() => {
     X.setTitle(A().tabResults);
     const u = X.me();
     let tests = [];
-    try { tests = (await X.api('/api/ent')).tests; } catch { return; }
+    try { tests = (await X.api('/api/ent')).tests; } catch (x) { return window.BA_LOADFAIL(x); }
     const fmt = iso => fmtDate(iso, X.lang());
     let body = `<div class="goal__head"><h2>${A().resultsTitle}</h2><a href="/ent" data-link class="btn btn--sm">${A().takeMock}</a></div>`;
     if (!tests.length) body += `<div class="empty">${A().resultsEmpty}<br><a href="/ent" data-link class="btn">${A().takeMock}</a></div>`;
@@ -218,7 +218,7 @@ window.ACC = (() => {
   // ---------- игры ----------
   async function viewGames() {
     X.setTitle(A().tabGames);
-    let d; try { d = await X.api('/api/me'); } catch { return; }
+    let d; try { d = await X.api('/api/me'); } catch (x) { return window.BA_LOADFAIL(x); }
     X.setMe(d.user);
     const L = X.L();
     const fmt = iso => fmtDate(iso, X.lang());

@@ -512,7 +512,7 @@ app.post('/api/google/link', auth, wrap(async (req, res) => {
 }));
 
 app.get('/api/site', wrap(async (req, res) => {
-  res.json({ ...(await db.siteStats()), questions: Object.values(BANK).reduce((n, v) => n + v.q.length, 0), combos: Object.keys(COMBOS).length });
+  res.set('Cache-Control', 'no-store').json({ ...(await db.siteStats()), questions: Object.values(BANK).reduce((n, v) => n + v.q.length, 0), combos: Object.keys(COMBOS).length, at: new Date().toISOString() });
 }));
 
 // ---------- школы, турниры, рейтинги, достижения, работа над ошибками ----------
@@ -968,6 +968,14 @@ setInterval(() => {
 }, 10 * 60 * 1000);
 
 const PORT = process.env.PORT || 3000;
+// Неизвестный адрес: для API — JSON-ошибка, для страниц — оболочка сайта с кодом 404
+// (клиент покажет «Такой страницы нет» со ссылкой на главную), а не «Cannot GET».
+app.all('/api/*', (req, res) => res.status(404).json({ error: 'notfound' }));
+app.get('*', (req, res, next) => {
+  if (/\.[a-z0-9]{2,5}$/i.test(req.path) || req.path.startsWith('/socket.io')) return next();
+  res.status(404); sendIndex(req, res);
+});
+
 db.init().then(() => edu.ensureWeekly()).then(() => sessions.ensureWeekly()).then(() => server.listen(PORT, () => {
   console.log(`Bilim Arena: http://localhost:${PORT}`);
   // Бесплатный тариф Render усыпляет сервис после 15 минут без запросов. Раз в 10 минут обращаемся

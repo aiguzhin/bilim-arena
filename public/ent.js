@@ -70,7 +70,7 @@ window.ENT = (() => {
       </div>
       <section class="ent-past">
         <h2>${E().past}</h2>
-        <div id="entPast" class="muted">…</div>
+        <div id="entPast" class="muted">${SKEL(2)}</div>
       </section>
     </div></div>${X.footer()}`;
 
@@ -102,7 +102,7 @@ window.ENT = (() => {
         <td>${X.esc(comboName(t.combo))}${t.lang ? ` <span class="chip">${(t.lang || '').toUpperCase()}</span>` : ''}</td>
         <td class="num"><b>${t.score}</b> / ${t.result?.max ?? 140}</td>
         <td><a href="/ent/${t.id}" data-link>${E().open}</a></td></tr>`).join('')}</tbody></table>`;
-    }).catch(() => { const b = $('#entPast'); if (b) b.textContent = ''; });
+    }).catch(x => { const b = $('#entPast'); if (b && x?.code !== 'auth') b.textContent = X.L().loadFailT; });
   }
 
   async function create(combo, restart) {
@@ -119,9 +119,9 @@ window.ENT = (() => {
   // ---------- тест ----------
   async function viewTest(id) {
     if (!test || test.id !== id) {
-      X.app.innerHTML = `<div class="page"><div class="wrap"><p class="muted">…</p></div></div>`;
+      X.app.innerHTML = `<div class="page"><div class="wrap">${SKEL()}</div></div>`;
       try { test = await X.api(`/api/ent/${id}`); }
-      catch (x) { X.app.innerHTML = `<div class="page"><div class="wrap"><h1>${E().notFound}</h1><p style="margin-top:20px"><a class="btn" href="/ent" data-link>${E().title}</a></p></div></div>`; return; }
+      catch (x) { if (x?.code !== 'notfound' && x?.code !== 'auth') return window.BA_LOADFAIL(x); X.app.innerHTML = `<div class="page"><div class="wrap"><h1>${E().notFound}</h1><p style="margin-top:20px"><a class="btn" href="/ent" data-link>${E().title}</a></p></div></div>`; return; }
       offset = test.now - Date.now();
       pos = { s: 0, i: 0 }; marks = new Set(); reviewSec = 0; warned5 = false; meta = { hidden: 0, hiddenMs: 0 }; hidAt = 0;
       if (!test.done) {

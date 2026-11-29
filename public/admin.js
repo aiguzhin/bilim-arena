@@ -36,11 +36,11 @@ window.ADMIN = (() => {
     X.setTitle('Админ-панель');
     if (!key()) return login();
     X.app.innerHTML = page(`<div class="adm-head"><h1>Админ-панель</h1><button class="btn btn--ghost btn--sm" id="admOut">Выйти</button></div>
-      <nav class="tabs adm-tabs" role="tablist">${[['stats', 'Сводка'], ['reports', 'Жалобы'], ['questions', 'Задания'], ['backups', 'Копии']].map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-tab="${k}">${n}</button>`).join('')}</nav>
+      <nav class="tabs adm-tabs" role="tablist">${[['stats', 'Сводка'], ['reports', 'Жалобы'], ['qerr', 'Ошибки в заданиях'], ['questions', 'Задания'], ['backups', 'Копии']].map(([k, n]) => `<button type="button" role="tab" aria-selected="${k === tab}" data-tab="${k}">${n}</button>`).join('')}</nav>
       <div id="admBody">${SKEL(4)}</div>`);
     $('#admOut').onclick = () => { setKey(''); login(); };
     X.app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { tab = b.dataset.tab; view(); });
-    try { await ({ stats, reports, questions, backups })[tab]($('#admBody')); }
+    try { await ({ stats, reports, qerr, questions, backups })[tab]($('#admBody')); }
     catch (e) { if (e.code === 'denied') { setKey(''); login(e.message); } else $('#admBody').innerHTML = `<p class="form-error">${esc(e.message)}</p>`; }
   }
 
@@ -59,6 +59,13 @@ window.ADMIN = (() => {
       <tr class="adm-total"><td>Всего</td><td class="num">${fmtN(Object.values(s.bank).reduce((a, b) => a + b, 0))}</td></tr></tbody></table>`;
   }
 
+  // Задания, в которых ученики нашли ошибку: проверить и исправить в bank/ или через «Задания».
+  async function qerr(box) {
+    const { list } = await api('/api/admin/qreports');
+    box.innerHTML = list.length ? list.map(g => `<article class="adm-card"><p class="muted">${esc(g.id)} · сообщений: ${g.n}</p><p><b>${esc(g.t)}</b></p>
+      <ol type="A">${g.o.map((o, i) => `<li${[].concat(g.a).includes(i) ? ' style="font-weight:700"' : ''}>${esc(o)}</li>`).join('')}</ol>
+      ${g.e ? `<p class="muted">Пояснение: ${esc(g.e)}</p>` : ''}${g.notes.map(n => `<p>«${esc(n.text)}» — @${esc(n.user)}</p>`).join('')}</article>`).join('') : '<p class="muted">Сообщений об ошибках пока нет.</p>';
+  }
   async function reports(box) {
     const { list } = await api('/api/admin/reports');
     const rows = list.map(r => `<div class="adm-rep${r.deleted ? ' adm-rep--hidden' : ''}">

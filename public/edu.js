@@ -68,7 +68,7 @@ window.EDU = (() => {
       fJoin: 'Вход открыт, мин', fScope: 'Участники', scopeClass: 'Только этот класс', scopeSchool: 'Вся школа', createTour: 'Создать турнир', noTours: 'Турниров этого класса пока не было.',
       flagsLead: 'Система отмечает результаты, где тест решён слишком быстро или ученик часто уходил со страницы. В рейтинг они не попадают, пока вы их не подтвердите.',
       approve: 'Засчитать', noFlags: 'Подозрительных результатов нет.', mockShort: 'Пробный ЕНТ', tourShort: 'Турнир',
-      leftInfo: (n, m) => `ушёл со страницы ${n} раз${m ? `, всего ${m} мин` : ''}`, fastInfo: n => `быстрых верных ответов: ${n}`,
+      leftInfo: (n, m) => `ушёл со страницы ${n} ${plural(n, 'раз', 'раза', 'раз')}${m ? `, всего ${m} мин` : ''}`, fastInfo: n => `быстрых верных ответов: ${n}`,
       delClass: 'Удалить класс', delClassAsk: 'Удалить класс? Ученики останутся на платформе, но выйдут из класса.', rename: 'Переименовать',
       roleBack: 'Перейти в режим ученика',
 
@@ -334,7 +334,7 @@ window.EDU = (() => {
 
   async function viewTours() {
     X.setTitle(t().toursTitle); loading();
-    let d; try { d = await X.api('/api/tours'); } catch { return; }
+    let d; try { d = await X.api('/api/tours'); } catch (x) { return window.BA_LOADFAIL(x); }
     offset = d.now - Date.now();
     const live = d.tours.filter(x => x.status === 'live'), soon = d.tours.filter(x => x.status === 'soon'), past = d.past.filter(x => x.status === 'done');
     X.app.innerHTML = page(`
@@ -497,7 +497,7 @@ window.EDU = (() => {
   const P = () => X.lang() === 'kk' ? {
     title: 'Жаттығу', lead: 'Пән мен тақырыпты таңдаңыз немесе қателерді қайталаңыз. Әр жаттығу — 10 сұрақ, әр жауаптан кейін талдау.',
     resume: 'Жалғастыру', resumeOf: (i, n) => `${i} / ${n} сұрақ`, resumeBtn: 'Жалғастыру', bmSession: 'Бетбелгілер',
-    mistakes: 'Қателер', mistLead: n => n ? `Сынақ ҰБТ мен турнирлерде қате жіберілген ${n} тапсырма. Дұрыс шешілгендері тізімнен шығады.` : 'Әзірге қате жоқ. Сынақ ҰБТ немесе турнир тапсырғаннан кейін қате тапсырмалар осында шығады.',
+    mistakes: 'Қателер', mistLead: n => n ? `Жаттығуда, сынақ ҰБТ мен турнирлерде қате жіберілген ${n} тапсырма. Дұрыс шешілгендері тізімнен шығады.` : 'Әзірге қате жоқ. Жаттығу, сынақ ҰБТ немесе турнирдегі қате тапсырмалар осында шығады.',
     mistBtn: '10 қатені шешу', fixed: n => `Түзетілді: ${n}`, today: n => `Бүгін шешілді: ${n}`,
     rec: 'Қайталауға кеңес', recLead: 'Дұрыс жауабы 75%-дан аз тақырыптар — алдымен осылар.',
     subjects: 'Пәндер мен тақырыптар', subjLead: 'Пәнді ашып, тақырыпты таңдаңыз.', allTopics: 'Барлық тақырыптан 10 сұрақ', theory: 'Теория',
@@ -508,8 +508,8 @@ window.EDU = (() => {
     toTheory: 'Тақырып теориясы', plan: 'Прогресс', planLink: 'Дайындық жоспары мен прогресс →'
   } : {
     title: 'Тренировка', lead: 'Выберите предмет и тему или повторите ошибки. Каждая тренировка — 10 вопросов с разбором после ответа.',
-    resume: 'Продолжить', resumeOf: (i, n) => `${i} из ${n} вопросов`, resumeBtn: 'Продолжить', bmSession: 'Закладки',
-    mistakes: 'Ошибки', mistLead: n => n ? `${n} заданий с ошибками из пробных ЕНТ и турниров. Решённые верно уходят из списка.` : 'Ошибок пока нет. После пробного ЕНТ или турнира задания с ошибками появятся здесь.',
+    resume: 'Продолжить', resumeOf: (i, n) => `${i} из ${n} ${plural(n, 'вопроса', 'вопросов', 'вопросов')}`, resumeBtn: 'Продолжить', bmSession: 'Закладки',
+    mistakes: 'Ошибки', mistLead: n => n ? `${n} ${plural(n, 'задание', 'задания', 'заданий')} с ошибками из тренировок, пробных ЕНТ и турниров. Решённые верно уходят из списка.` : 'Ошибок пока нет. Задания, в которых вы ошиблись на тренировке, пробном ЕНТ или турнире, появятся здесь.',
     mistBtn: 'Решить 10 ошибок', fixed: n => `Исправлено: ${n}`, today: n => `Сегодня решено: ${n}`,
     rec: 'Стоит повторить', recLead: 'Темы, где меньше 75% верных ответов, — начните с них.',
     subjects: 'Предметы и темы', subjLead: 'Откройте предмет и выберите тему.', allTopics: '10 вопросов по всем темам', theory: 'Теория',
@@ -529,15 +529,17 @@ window.EDU = (() => {
 
   // Подписи формата ЕНТ и уровня (уровень определён автоматически — это ориентир).
   const FMT = () => X.lang() === 'kk'
-    ? { single: 'Бір жауапты', ctx: 'Контекст бойынша', m: 'Бір немесе бірнеше жауап', p: 'Сәйкестендіру', lv: 'Деңгей', lvHint: 'A — базалық, B — орта, C — күрделі; автоматты түрде анықталады' }
-    : { single: 'Один ответ', ctx: 'По контексту', m: 'Один или несколько ответов', p: 'На соответствие', lv: 'Уровень', lvHint: 'A — базовый, B — средний, C — сложный; определён автоматически' };
+    ? { single: 'Бір жауапты', ctx: 'Контекст бойынша', m: 'Бір немесе бірнеше жауап', p: 'Сәйкестендіру', own: 'Авторлық тапсырма', ownHint: 'ҰБТ-ның ашық спецификациясы бойынша Bilim Arena құрастырған жаттығу тапсырмасы, нақты ҰБТ тапсырмасы емес',
+        rep: 'Тапсырмадағы қате туралы хабарлау', repWhat: 'Не дұрыс емес? (міндетті емес)', repPh: 'Мысалы: дұрыс жауап басқа, түсіндірмеде қате бар…', repSend: 'Жіберу', repOk: 'Рақмет! Тапсырма тексеруге жіберілді.' }
+    : { single: 'Один ответ', ctx: 'По контексту', m: 'Один или несколько ответов', p: 'На соответствие', own: 'Авторское задание', ownHint: 'Тренировочное задание Bilim Arena по открытой спецификации ЕНТ, не задание настоящего ЕНТ',
+        rep: 'Сообщить об ошибке в задании', repWhat: 'Что не так? (необязательно)', repPh: 'Например: верный ответ другой, ошибка в пояснении…', repSend: 'Отправить', repOk: 'Спасибо! Задание отправлено на проверку.' };
   async function viewPractice() {
     X.setTitle(P().title); loading();
     const qs = new URLSearchParams(location.search);
     if (qs.get('s') || qs.get('bm')) { history.replaceState({}, '', '/practice'); return session(qs.get('s') || null, qs.get('tp') || null, null, { bookmarks: !!qs.get('bm') }); }
     if (qs.get('mist')) { history.replaceState({}, '', '/practice'); return session(null); } // «Работа над ошибками» с главной
     let d, resume, bm;
-    try { [d, resume, bm] = await Promise.all([X.api('/api/practice'), X.api('/api/practice/resume').catch(() => ({})), X.api('/api/bookmarks').catch(() => ({ list: [] })), loadTheoryKeys()]); } catch { return; }
+    try { [d, resume, bm] = await Promise.all([X.api('/api/practice'), X.api('/api/practice/resume').catch(() => ({})), X.api('/api/bookmarks').catch(() => ({ list: [] })), loadTheoryKeys()]); } catch (x) { return window.BA_LOADFAIL(x); }
     const T = P(), rs = resume?.session;
     if (qs.get('resume') && rs) { history.replaceState({}, '', '/practice'); return session(rs.k, rs.tp, null, { resume: rs }); }
     const acc = (pct, n) => pct == null ? `<span class="muted">${T.notYet}</span>` : `<span class="muted">${T.acc(pct, n)}</span>`;
@@ -629,10 +631,11 @@ window.EDU = (() => {
         <div class="tplay__prog ps__prog" role="progressbar" aria-label="${esc(t().qOf(i + 1, d.items.length))}" aria-valuemin="0" aria-valuemax="${d.items.length}" aria-valuenow="${i + 1}"><i style="width:${Math.round(i / d.items.length * 100)}%"></i></div>
         <div class="tplay__card${anim ? ' ps__in' : ''}">
           <div class="ps__head"><p class="ps__kicker">${esc(subj(it.k))}${it.tpName ? ' · ' + esc(X.pick(it.tpName)) : ''} · ${hw ? t().hwTitle : it.mistake ? t().fromMist : label}</p>
-            ${it.fmt ? `<p class="ps__tags"><span>${FMT()[it.fmt] || ''}</span>${it.lv ? `<span title="${FMT().lvHint}">${FMT().lv} ${it.lv}</span>` : ''}</p>` : ''}
+            ${it.fmt ? `<p class="ps__tags"><span>${FMT()[it.fmt] || ''}</span><span title="${FMT().ownHint}">${FMT().own}</span></p>` : ''}
             <button type="button" class="ps__star" id="psStar" aria-pressed="${on}" title="${on ? T.starred : T.star}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>${on ? T.starred : T.star}</span></button></div>
           <div id="psQ">${qHtml(it.q, lang, value, res ? { key: res.a } : {})}</div>
-          ${res ? reviewHtml(it.q, value, res, it.k) : ''}
+          ${res ? reviewHtml(it.q, value, res, it.k) + `<div class="qrep"><button type="button" class="linkbtn" id="qrepBtn" aria-expanded="false" aria-controls="qrepBox">${FMT().rep}</button>
+            <div id="qrepBox" hidden><label class="field"><span>${FMT().repWhat}</span><textarea id="qrepText" rows="2" maxlength="500" placeholder="${FMT().repPh}"></textarea></label><button type="button" class="btn btn--sm" id="qrepSend">${FMT().repSend}</button></div><p class="muted fsmall" id="qrepOk" role="status"></p></div>` : ''}
           <div class="tplay__acts">${res ? `<button type="button" class="btn" id="psNext">${i + 1 < d.items.length ? t().next : t().finish}</button>` : `<button type="button" class="btn" id="psCheck" ${hasAnswer(value) ? '' : 'disabled'}>${t().check}</button>`}</div>
         </div>`);
       if (!res) $('#psQ').onclick = e => { const v = qClick(it.q, value, e); if (v !== undefined) { value = v; draw(); } };
@@ -649,6 +652,15 @@ window.EDU = (() => {
         catch (x) { X.toast(errText(x)); c.disabled = false; c.classList.remove('is-busy'); }
         finally { busy = false; }
       };
+      const qb = $('#qrepBtn');
+      if (qb) {
+        qb.onclick = () => { const box = $('#qrepBox'); box.hidden = !box.hidden; qb.setAttribute('aria-expanded', !box.hidden); if (!box.hidden) $('#qrepText').focus(); };
+        $('#qrepSend').onclick = async e => {
+          e.currentTarget.disabled = true;
+          try { await X.api('/api/qreport', { method: 'POST', body: { id: it.id, text: $('#qrepText').value } }); $('#qrepBox').hidden = true; qb.hidden = true; $('#qrepOk').textContent = FMT().repOk; }
+          catch (x) { e.currentTarget.disabled = false; X.toast(errText(x)); }
+        };
+      }
       const nx = $('#psNext');
       if (nx) { nx.onclick = () => { i++; value = null; res = null; if (i >= d.items.length) return done(); draw(true); window.scrollTo(0, 0); }; nx.focus({ preventScroll: true }); }
     };
@@ -675,7 +687,7 @@ window.EDU = (() => {
       return;
     }
     loading();
-    let d; try { d = await X.api('/api/classes'); } catch { return; }
+    let d; try { d = await X.api('/api/classes'); } catch (x) { return window.BA_LOADFAIL(x); }
     X.app.innerHTML = page(`
       <h1>${t().tTitle}</h1><p class="page__lead">${esc([schoolName(me.school), X.cityName(me.city)].filter(Boolean).join(', '))}</p>
       <form class="tnew" id="cNew"><label class="field"><span>${t().newClass}</span><input name="name" maxlength="24" placeholder="${t().classNamePh}" required></label><button class="btn">${t().create}</button></form>
@@ -868,7 +880,7 @@ window.EDU = (() => {
   const medal = a => `<span class="bdg__ico bdg__ico--${a.group} tier${a.tier || 1} medal">${glyph(a.group)}</span>`;
   // Новое достижение — показываем награду один раз (на этом устройстве).
   async function checkAwards() {
-    let d; try { d = await X.api('/api/me/achievements'); } catch { return; }
+    let d; try { d = await X.api('/api/me/achievements'); } catch (x) { return window.BA_LOADFAIL(x); }
     const key = 'ba_ach_' + (X.me()?.username || ''), done = d.list.filter(a => a.done);
     let seen = null; try { seen = JSON.parse(localStorage.getItem(key) || 'null'); } catch {}
     try { localStorage.setItem(key, JSON.stringify(done.map(a => a.key))); } catch {}

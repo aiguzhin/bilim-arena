@@ -682,6 +682,16 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
     }
     res.json({ got: v.got, max: v.max, a: v.a, e: v.e, tp: q.tp && q.tp !== 'other' ? q.tp : null, note: ti?.note ? { topic: ti.name, text: ti.note } : null });
   }));
+  // «Сообщить об ошибке» под разбором: задание помечается для проверки предметным редактором (kv['qreports'], последние 1000).
+  app.post('/api/qreport', auth, wrap(async (req, res) => {
+    const id = String(req.body?.id || ''), text = String(req.body?.text || '').trim().slice(0, 500);
+    if (!mock.byId.has(id)) return res.status(400).json({ error: 'pick' });
+    const list = (await db.kvGet('qreports'))?.val?.list || [];
+    if (list.some(r => r.id === id && r.pid === req.player.id && Date.now() - r.at < 864e5)) return res.json({ ok: true, dup: true });
+    list.push({ id, pid: req.player.id, user: req.player.username, text, at: Date.now() });
+    await db.kvSet('qreports', { list: list.slice(-1000) });
+    res.json({ ok: true });
+  }));
   app.post('/api/practice/done', auth, wrap(async (req, res) => {
     const n = Math.max(0, Math.min(50, Math.round(Number(req.body?.n) || 0))), c = Math.max(0, Math.min(n, Math.round(Number(req.body?.correct) || 0)));
     if (n) { await db.logPractice(req.player.id, n, c); ratingCache.clear(); }

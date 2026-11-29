@@ -56,7 +56,7 @@ window.SOC = (() => {
     X.setTitle(t().title);
     const q0 = new URLSearchParams(location.search).get('tab');
     if (['friends', 'requests', 'find', 'invite'].includes(q0)) tab = q0;
-    let d; try { d = await X.api('/api/friends'); } catch { return; }
+    let d; try { d = await X.api('/api/friends'); } catch (x) { return window.BA_LOADFAIL(x); }
     const nReq = d.incoming.length;
     X.app.innerHTML = `<div class="page"><div class="wrap narrow">
       <h1>${t().title}</h1><p class="page__lead">${t().lead}</p>
@@ -132,7 +132,7 @@ window.SOC = (() => {
     // Позвали из списка друзей: отправляем приглашение сразу, как только комната готова.
     let pending = null; try { pending = sessionStorage.getItem('ba_invite'); sessionStorage.removeItem('ba_invite'); } catch {}
     if (pending) invite(room.code, pending);
-    let d; try { d = await X.api('/api/friends'); } catch { return; }
+    let d; try { d = await X.api('/api/friends'); } catch (x) { return window.BA_LOADFAIL(x); }
     const inRoom = new Set(room.players.map(p => p.username));
     const list = d.friends.filter(f => f.online && !inRoom.has(f.username));
     el.innerHTML = `<div class="finv"><div class="finv__head"><b>${t().inviteTitle}</b><a href="/friends" data-link class="fsmall">${t().friendsLink}</a></div>

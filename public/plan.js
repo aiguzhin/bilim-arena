@@ -97,7 +97,7 @@ window.PLAN = (() => {
   async function viewPlan() {
     X.setTitle(t().title);
     X.app.innerHTML = page(`${SKEL()}`);
-    let d, link; try { [d, link] = await Promise.all([X.api('/api/plan'), X.api('/api/parent/link')]); } catch { return; }
+    let d, link; try { [d, link] = await Promise.all([X.api('/api/plan'), X.api('/api/parent/link')]); } catch (x) { return window.BA_LOADFAIL(x); }
     const today = new Date().toISOString().slice(0, 10);
     const render = () => {
       const url = link.token ? `${location.origin}/parent/${link.token}` : '';

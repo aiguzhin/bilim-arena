@@ -238,6 +238,7 @@
       if (me && !adding) { history.replaceState({}, '', nextPath()); return route(); }
       return viewAuth(adding);
     }
+    if (path === '/try') return viewNotFound(); // старая ссылка на демо
     if (!me) {
       const want = path + location.search;
       history.replaceState({}, '', path === '/' ? '/login' : '/login?next=' + encodeURIComponent(want));
@@ -260,7 +261,8 @@
     if (path === '/about') return viewAbout();
     if (path === '/ent/register' || path.startsWith('/ent/s/')) return SES.view(path);
     if (path === '/ent' || path.startsWith('/ent/')) return ENT.view(entCtx, path);
-    viewHome();
+    if (path === '/' || path === '/index.html') return viewHome();
+    viewNotFound();
   }
 
   // Настройки аккаунта: тема и оформление сразу, язык — без лишней перерисовки.
@@ -317,11 +319,11 @@
     train: 'Жаттығу', acc: (p, n) => `дұрыс ${p}% · ${n} жауап`, more: 'Сайтта тағы', all: 'Барлық тақырыптар →'
   } : {
     hello: n => `Привет, ${n}!`, lead: 'Чем займёмся сегодня?',
-    cont: 'Продолжить', contEnt: 'Пробный ЕНТ', contEntLeft: m => `до конца ${m} мин`, contPs: (i, n) => `${i} из ${n} вопросов`, contBm: 'Закладки',
+    cont: 'Продолжить', contEnt: 'Пробный ЕНТ', contEntLeft: m => `до конца ${m} мин`, contPs: (i, n) => `${i} из ${n} ${plural(n, 'вопроса', 'вопросов', 'вопросов')}`, contBm: 'Закладки',
     a1s: 'Темы', startK: 'Начать', startGo: 'Выбрать', a1: 'Выбрать предмет и тему', a1p: 'Тренировка по 10 вопросов с разбором после каждого ответа',
     a2: 'Пробный ЕНТ', a2p: '120 заданий, 4 часа, 140 баллов — в формате ЕНТ',
-    a3: 'Работа над ошибками', a3p: n => n ? `${n} заданий ждут исправления` : 'Сюда попадают ошибки из тренировок, пробного ЕНТ и турниров',
-    go1: 'Продолжить подготовку', go1new: 'Выберите тему и решите 10 вопросов', go2: 'Слабые темы', go2p: n => n ? `${n} тем, где меньше 75% верных` : 'Появятся после нескольких тренировок',
+    a3: 'Работа над ошибками', a3p: n => n ? `${n} ${plural(n, 'задание ждёт', 'задания ждут', 'заданий ждут')} исправления` : 'Сюда попадают ошибки из тренировок, пробного ЕНТ и турниров',
+    go1: 'Продолжить подготовку', go1new: 'Выберите тему и решите 10 вопросов', go2: 'Слабые темы', go2p: n => n ? `${n} ${plural(n, 'тема', 'темы', 'тем')}, где меньше 75% верных` : 'Появятся после нескольких тренировок',
     a4: 'Прогресс', a4p: 'Баллы, точность по предметам и темам',
     rec: 'Стоит повторить', recLead: 'По вашим ответам — темы, где меньше 75% верных.', recEmpty: 'Пока мало ответов, чтобы что-то советовать. Пройдите пару тренировок или пробный ЕНТ.',
     train: 'Тренировать', acc: (p, n) => `верно ${p}% · ответов: ${n}`, more: 'Ещё на сайте', all: 'Все темы →'
@@ -377,7 +379,7 @@
   }
   async function homeRec() {
     const T = HT();
-    let d; try { d = await api('/api/practice'); } catch { $('#homeRec')?.remove(); return; }
+    let d; try { d = await api('/api/practice'); } catch { $('#homeRec')?.remove(); ['#homeWeak', '#homeMist'].forEach(s => { const el = $(s + ' small'); if (el) el.textContent = L.loadFailT; }); return; }
     const body = $('#homeRecBody'); if (!body) return;
     const m = $('#homeMist'); if (m) { m.querySelector('small').textContent = T.a3p(d.total); if (d.total) m.href = '/practice?mist=1'; }
     const wk = $('#homeWeak'); if (wk) { const n = (d.weakTopics || []).length; wk.querySelector('small').textContent = T.go2p(n); if (!n) wk.href = '/practice#subjects'; }
@@ -1280,7 +1282,7 @@
     setTitle(L.meTitle);
     app.innerHTML = `<div class="page"><div class="wrap narrow">${SKEL()}</div></div>`;
     let d;
-    try { d = await api('/api/me'); } catch { return; }
+    try { d = await api('/api/me'); } catch (x) { return window.BA_LOADFAIL(x); }
     me = { ...me, ...d.user }; renderChip();
     const u = d.user;
     const answered = d.subjects.reduce((n, x) => n + x.answered, 0), right = d.subjects.reduce((n, x) => n + x.correct, 0);
@@ -1350,6 +1352,18 @@
       <div style="margin-top:32px"><a href="/" data-link class="btn">${me ? L.aboutCta : L.loginBtn}</a></div>
     </div></div>${footer()}`;
   }
+  // Раздел не загрузился (сеть, сервер): честное сообщение и «Повторить», а не вечная заглушка.
+  // При 401 api() уже перевёл на вход — ничего не рисуем.
+  window.BA_LOADFAIL = x => {
+    if (x?.code === 'auth') return;
+    app.innerHTML = `<div class="page"><div class="wrap narrow empty-state" role="alert"><h1>${L.loadFailT}</h1><p class="page__lead">${L.loadFailP}</p><button type="button" class="btn" id="retryBtn">${L.retry}</button></div></div>${footer()}`;
+    $('#retryBtn').onclick = () => route();
+  };
+  // Адрес, которого нет на сайте.
+  function viewNotFound() {
+    setTitle(L.nfT);
+    app.innerHTML = `<div class="page"><div class="wrap narrow empty-state"><h1>${L.nfT}</h1><p class="page__lead">${location.pathname === '/try' ? L.nfTry : L.nfP}</p><a class="btn" href="/" data-link>${L.nfHome}</a></div></div>${footer()}`;
+  }
   // Сайт не ответил при загрузке аккаунта: не выкидываем из аккаунта, а предлагаем повторить.
   function viewOffline() {
     setTitle(L.offlineT);
@@ -1366,17 +1380,20 @@
       <h1>${L.aboutTitle}</h1>
       <p class="page__lead">${L.aboutLead}</p>
       <h2 class="me__h2">${L.statsTitle}</h2>
-      <div class="tiles tiles--6" id="siteStats">${order.map(k => `<div><b class="num">—</b><span>${L.statLabels[k]}</span></div>`).join('')}</div>
+      <div class="tiles tiles--6" id="siteStats" aria-busy="true">${order.map(k => `<div><b class="num"><span class="sr-only">${L.loading || '…'}</span></b><span>${L.statLabels[k]}</span></div>`).join('')}</div>
       <div class="about__block"><h2>${L.formatTitle}</h2><p>${L.formatText}</p></div>
       <div class="about__block"><h2>${L.scoringTitle}</h2><p>${L.scoringText}</p></div>
       <div class="about__block"><h2>${L.privacyTitle}</h2><p>${L.privacyText}</p></div>
       <p class="muted" style="margin-top:24px">${L.footer}</p>
       <div style="margin-top:32px"><a href="${me ? '/play' : '/'}" data-link class="btn">${me ? L.aboutCta : L.tabRegister}</a></div>
     </div></div>${footer()}`;
+    // Только реальные числа из базы; если не загрузились — честное сообщение вместо прочерков.
     try {
-      const st = await fetch('/api/site').then(r => r.json());
-      $('#siteStats').innerHTML = order.map(k => `<div><b class="num">${Number(st[k] || 0).toLocaleString('ru-RU')}</b><span>${L.statLabels[k]}</span></div>`).join('');
-    } catch {}
+      const r = await fetch('/api/site'); if (!r.ok) throw 0;
+      const st = await r.json();
+      $('#siteStats').innerHTML = order.map(k => `<div><b class="num">${Number(st[k] || 0).toLocaleString(lang === 'kk' ? 'kk-KZ' : 'ru-RU')}</b><span>${L.statLabels[k]}</span></div>`).join('');
+      $('#siteStats').insertAdjacentHTML('afterend', `<p class="muted fsmall">${L.statsAt(new Date(st.at).toLocaleString(lang === 'kk' ? 'kk-KZ' : 'ru-RU'))}</p>`);
+    } catch { $('#siteStats').outerHTML = `<p class="form-error" role="alert">${L.statsFail}</p>`; }
   }
 
   // ---------- рейтинг ----------

@@ -164,7 +164,7 @@ window.SES = (() => {
   // ---------- запись: пошагово ----------
   async function viewRegister() {
     X.setTitle(t().title);
-    let d; try { d = await X.api('/api/sessions'); } catch { return; }
+    let d; try { d = await X.api('/api/sessions'); } catch (x) { return window.BA_LOADFAIL(x); }
     offset = d.now - Date.now();
     const params = new URLSearchParams(location.search);
     const active = d.regs.find(r => r.session.phase !== 'done' && !r.mockId);

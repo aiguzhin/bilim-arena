@@ -47,6 +47,13 @@ module.exports = function (app, { db, wrap, BANK, chat, reset }) {
     res.json({ ...s, bank, subjects: Object.fromEntries(Object.entries(BANK).map(([k, v]) => [k, v.name])), backups: bk });
   }));
 
+  // Сообщения учеников об ошибках в заданиях — сгруппированы по заданию, с текстом вопроса и ответом.
+  app.get('/api/admin/qreports', admin, wrap(async (req, res) => {
+    const list = (await db.kvGet('qreports'))?.val?.list || [];
+    const by = new Map();
+    for (const r of list) { const g = by.get(r.id) || { id: r.id, n: 0, notes: [] }; g.n++; if (r.text) g.notes.push({ text: r.text, user: r.user, at: r.at }); g.last = r.at; by.set(r.id, g); }
+    res.json({ list: [...by.values()].sort((a, b) => b.last - a.last).map(g => { const q = BANK.ALL.get(g.id); return { ...g, t: q?.t?.ru || '', o: q?.o?.ru || [], a: q?.a, e: q?.e?.ru || '' }; }) });
+  }));
   app.get('/api/admin/reports', admin, wrap(async (req, res) => {
     const list = await db.chatReportList();
     const ids = [...new Set(list.map(r => r.sender?.id).filter(Boolean))];
