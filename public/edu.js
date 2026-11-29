@@ -650,55 +650,6 @@ window.EDU = (() => {
     draw();
   }
 
-  // ---------- пример тренировки без регистрации ----------
-  async function viewTry() {
-    const kk = X.lang() === 'kk';
-    const T = kk ? { title: 'Жаттығу үлгісі', lead: 'Тіркелусіз 5 сұрақ. Әр жауаптан кейін — дұрыс жауап пен шешуі. Нәтиже сақталмайды.', pick: 'Пән', done: 'Үлгі аяқталды', score: (c, n) => `Дұрыс: ${c} / ${n}`,
-      after: 'Аккаунтпен прогресс, қателер тізімі мен бетбелгілер сақталады, сынақ ҰБТ ашылады.', reg: 'Аккаунт ашу', more: 'Тағы 5 сұрақ', load: 'Сұрақтар жүктелмеді.', retry: 'Қайталау' }
-      : { title: 'Пример тренировки', lead: '5 вопросов без регистрации. После каждого ответа — верный вариант и решение. Результат не сохраняется.', pick: 'Предмет', done: 'Пример завершён', score: (c, n) => `Верно ${c} из ${n}`,
-      after: 'С аккаунтом сохраняются прогресс, список ошибок и закладки, открывается пробный ЕНТ.', reg: 'Создать аккаунт', more: 'Ещё 5 вопросов', load: 'Не удалось загрузить вопросы.', retry: 'Повторить' };
-    X.setTitle(T.title);
-    await loadTheoryKeys();
-    const qs = new URLSearchParams(location.search);
-    let k = qs.get('s') || 'math';
-    const run = async () => {
-      loading();
-      let d; try { d = await X.api('/api/demo?s=' + encodeURIComponent(k)); } catch { X.app.innerHTML = page(`<h1>${T.title}</h1><p class="form-error">${T.load}</p><button type="button" class="btn" id="tRetry">${T.retry}</button>`); $('#tRetry').onclick = run; return; }
-      k = d.k;
-      let i = 0, value = null, res = null, right = 0, busy = false;
-      const lang = X.lang();
-      const head = `<h1>${T.title}</h1><p class="page__lead">${T.lead}</p>
-        <label class="field try__pick"><span>${T.pick}</span><select id="trySubj">${d.subjects.map(x => `<option value="${x}" ${x === k ? 'selected' : ''}>${esc(subj(x))}</option>`).join('')}</select></label>`;
-      const draw = anim => {
-        const it = d.items[i];
-        X.app.innerHTML = page(`${head}
-          <div class="ps__top"><span class="muted">${esc(subj(it.k))}</span><span class="num muted">${i + 1} / ${d.items.length}</span></div>
-          <div class="tplay__prog ps__prog" role="progressbar" aria-label="${esc(t().qOf(i + 1, d.items.length))}" aria-valuemin="0" aria-valuemax="${d.items.length}" aria-valuenow="${i + 1}"><i style="width:${Math.round(i / d.items.length * 100)}%"></i></div>
-          <div class="tplay__card${anim ? ' ps__in' : ''}"><div id="psQ">${qHtml(it.q, lang, value, res ? { key: res.a } : {})}</div>
-            ${res ? reviewHtml(it.q, value, res, it.k) : ''}
-            <div class="tplay__acts">${res ? `<button type="button" class="btn" id="psNext">${i + 1 < d.items.length ? t().next : t().finish}</button>` : `<button type="button" class="btn" id="psCheck" ${hasAnswer(value) ? '' : 'disabled'}>${t().check}</button>`}</div></div>`);
-        $('#trySubj').onchange = e => { k = e.target.value; history.replaceState({}, '', '/try?s=' + k); run(); };
-        if (!res) $('#psQ').onclick = e => { const v = qClick(it.q, value, e); if (v !== undefined) { value = v; draw(); } };
-        const c = $('#psCheck');
-        if (c) c.onclick = async () => {
-          if (busy) return; busy = true; c.disabled = true; c.classList.add('is-busy');
-          try { res = await X.api('/api/demo/check', { method: 'POST', body: { id: it.id, ord: it.ord, answer: value } }); if (res.got === res.max) right++; draw(); $('.rv')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-          catch (x) { X.toast(errText(x)); c.disabled = false; c.classList.remove('is-busy'); } finally { busy = false; }
-        };
-        const nx = $('#psNext');
-        if (nx) nx.onclick = () => { i++; value = null; res = null; if (i >= d.items.length) return fin(); draw(true); window.scrollTo(0, 0); };
-      };
-      const fin = () => {
-        X.app.innerHTML = page(`<div class="tbig"><h1>${T.done}</h1><div class="tbig__clock num">${right} / ${d.items.length}</div><p class="page__lead">${T.score(right, d.items.length)}</p>
-          <p class="muted">${T.after}</p><div class="tbig__btns">${X.me() ? '' : `<a class="btn" href="/login?mode=register" data-link>${T.reg}</a>`}<button type="button" class="btn btn--ghost" id="tryMore">${T.more}</button></div></div>`);
-        $('#tryMore').onclick = run;
-      };
-      draw();
-    };
-    run();
-  }
-
-  // ---------- кабинет учителя ----------
   async function viewTeacher() {
     X.setTitle(t().tTitle);
     const me = X.me();
@@ -974,7 +925,6 @@ window.EDU = (() => {
   }
 
   return {
-    tryView: ctx => { X = ctx; return viewTry(); },
     checkAwards: ctx => { X = ctx; return checkAwards(); },
     homeBlock: (ctx, el) => { X = ctx; return homeBlock(el); },
     // Вкладки профиля: «Класс» и «Достижения» (оболочку даёт ACC).

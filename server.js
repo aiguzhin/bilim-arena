@@ -118,13 +118,11 @@ const sendIndex = async (req, res) => {
     .replace(/<meta property="og:title" content="[^"]*">/, `<meta property="og:title" content="${escAttr(s.t)}">`).replace(/<meta property="og:description" content="[^"]*">/, `<meta property="og:description" content="${escAttr(s.d)}">`);
   res.type('html').send(html);
 };
-app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /b/\nDisallow: /parent/\nDisallow: /admin\n\nSitemap: ${SITE}/sitemap.xml\n`));
-app.get('/sitemap.xml', async (req, res) => {
-  let ids = [];
-  try { ids = ((await db.kvGet('unis'))?.val?.unis || []).map(u => u.id); } catch {}
-  const th = theory ? theory.list().flatMap(x => x.topics.map(t => `/theory/${x.s}/${t.k}`)) : [];
-  const urls = ['/', '/theory', ...th, '/unis', '/unis?tab=rules', '/unis?tab=kz', '/unis?tab=abroad', '/about', ...ids.map(i => `/unis/${i}`)];
-  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${SITE}${u.replace(/&/g, '&amp;')}</loc></url>`).join('\n')}\n</urlset>\n`);
+// Рабочая часть закрыта входом, поэтому поисковикам показываем только стартовый экран и документы.
+app.get('/robots.txt', (req, res) => res.type('text/plain').send(`User-agent: *\nAllow: /$\nAllow: /login\nAllow: /privacy\nAllow: /terms\nDisallow: /\n\nSitemap: ${SITE}/sitemap.xml\n`));
+app.get('/sitemap.xml', (req, res) => {
+  const urls = ['/', '/privacy', '/terms'];
+  res.type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`);
 });
 // Переезд на свой сервер. CANONICAL_HOST (задаётся на старом хостинге) — все страницы пересылаются на основной домен.
 const CANON = (process.env.CANONICAL_HOST || '').trim();
@@ -147,21 +145,49 @@ app.get('/api/handoff', (req, res) => {
 app.get(['/', '/index.html'], sendIndex);
 app.use(express.static(path.join(__dirname, 'public'), { index: false, maxAge: '30d', immutable: true }));
 // Фото профиля отдельным файлом: в списках и рейтингах передаём только ссылку.
+// Картинка открывается только вошедшим: <img> не умеет отправлять токен, поэтому /api/me выдаёт
+// «ключ для медиа» — подпись id ученика и дня (действует двое суток), его клиент дописывает к адресу как &k=.
+const MEDIA_SECRET = process.env.MEDIA_SECRET || crypto.randomBytes(32).toString('hex');
+const mediaSig = (id, day) => crypto.createHmac('sha256', MEDIA_SECRET).update(`${id}.${day}`).digest('base64url').slice(0, 22);
+const mediaKey = id => { const day = Math.floor(Date.now() / 864e5); return `${id}.${day}.${mediaSig(id, day)}`; };
+const mediaOk = k => {
+  const [id, day, sig] = String(k || '').split('.');
+  const today = Math.floor(Date.now() / 864e5);
+  if (!id || !sig || !(+day >= today - 1 && +day <= today)) return false;
+  const want = mediaSig(id, day);
+  return sig.length === want.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want));
+};
 app.get('/p/:username', async (req, res) => {
+  if (!mediaOk(req.query.k)) return res.status(401).end();
   try {
     const p = await db.byUsernamePublic(String(req.params.username || '').toLowerCase());
     const m = p?.photo && /^data:(image\/(?:jpeg|webp|png));base64,(.+)$/.exec(p.photo);
     if (!m) return res.status(404).end();
-    res.set('Cache-Control', 'public, max-age=86400').type(m[1]).send(Buffer.from(m[2], 'base64'));
+    res.set('Cache-Control', 'private, max-age=86400').type(m[1]).send(Buffer.from(m[2], 'base64'));
   } catch { res.status(404).end(); }
 });
 app.get('/healthz', (req, res) => res.set('Cache-Control', 'no-store').send('ok'));
+// Рабочая часть платформы — только после входа. Без токена открыты лишь вход, регистрация,
+// восстановление пароля, вход через Google, справочник школ для формы и ссылка для родителей (по её секретному токену).
+const PUBLIC_API = [
+  ['POST', /^\/api\/(register|login|reset)$/],
+  ['POST', /^\/api\/google(\/redirect|\/complete)?$/],
+  ['GET', /^\/api\/(config|schools|handoff)$/],
+  ['GET', /^\/api\/parent\/[A-Za-z0-9_-]{16,64}$/],
+  ['OPTIONS', /^\/api\/admin\/import\/unis$/],
+  ['POST', /^\/api\/admin\/import\/unis$/]
+];
+app.use('/api', (req, res, next) => {
+  const full = '/api' + req.path;
+  if (PUBLIC_API.some(([m, re]) => m === req.method && re.test(full))) return next();
+  auth(req, res, next).catch(() => res.status(401).json({ error: 'auth' }));
+});
 app.get('/api/subjects', (req, res) => res.json({ subjects: SUBJECTS, mandatory: MANDATORY, combos: COMBOS, count: Object.values(BANK).reduce((n, v) => n + v.q.length, 0) }));
 app.get('/api/leaders', async (req, res) => {
   try { res.json(await db.leaders()); } catch (e) { console.error(e); res.status(500).json({ error: 'unavailable' }); }
 });
 app.get('/api/stats', (req, res) => res.json({ online: io.engine.clientsCount, battles: [...rooms.values()].filter(r => r.state === 'playing').length }));
-app.get(['/admin', '/try', '/forgot', '/register', '/theory', '/theory/:s/:k', '/chat', '/chat/:room', '/plan', '/parent/:token', '/b/:code', '/rating', '/play', '/me', '/about', '/privacy', '/ent', '/ent/:id', '/me/:tab', '/login', '/settings', '/settings/:tab', '/u/:username', '/tournaments', '/t/:id', '/practice', '/teacher', '/teacher/:id', '/join/:code', '/friends', '/ent/s/:id', '/unis', '/unis/:id', '/games'], sendIndex);
+app.get(['/admin', '/terms', '/forgot', '/register', '/theory', '/theory/:s/:k', '/chat', '/chat/:room', '/plan', '/parent/:token', '/b/:code', '/rating', '/play', '/me', '/about', '/privacy', '/ent', '/ent/:id', '/me/:tab', '/login', '/settings', '/settings/:tab', '/u/:username', '/tournaments', '/t/:id', '/practice', '/teacher', '/teacher/:id', '/join/:code', '/friends', '/ent/s/:id', '/unis', '/unis/:id', '/games'], sendIndex);
 
 // ---------- аккаунты ----------
 app.use(express.json({ limit: '300kb' }));
@@ -187,6 +213,7 @@ setInterval(() => { const now = Date.now(); for (const [k, a] of attempts) if (n
 
 const tokenOf = req => (req.headers.authorization || '').replace(/^Bearer\s+/i, '').trim();
 async function auth(req, res, next) {
+  if (req.player) return next(); // уже проверено общим фильтром /api
   const t = tokenOf(req);
   const p = t && /^[a-f0-9]{64}$/.test(t) ? await db.sessionPlayer(t).catch(() => null) : null;
   if (!p) return res.status(401).json({ error: 'auth' });
@@ -231,6 +258,17 @@ function readPhone(raw) {
   return { phone: '+' + digits };
 }
 const validUsername = u => /^[a-z0-9_.]{3,20}$/.test(u);
+const validEmail = e => e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e);
+// Обязательные согласия по политике Bilim Arena: правила и политика конфиденциальности,
+// а для тех, кому меньше 18 лет, — согласие родителя или законного представителя. Возраст не спрашиваем — только группу.
+const TERMS_VERSION = '2026-11-29';
+function readConsents(b) {
+  if (b.terms !== true) return { error: 'terms' };
+  if (!['adult', 'minor'].includes(b.age)) return { error: 'age' };
+  if (b.age === 'minor' && b.parent !== true) return { error: 'parent' };
+  return { terms: TERMS_VERSION, age: b.age, parent: b.age === 'minor', at: new Date().toISOString() };
+}
+const saveConsents = (id, c) => db.kvSet('consent:' + id, c).catch(e => console.error('consent', e.message));
 // Приглашения: новый игрок пришёл по ссылке ?ref=<логин>. Пригласившему засчитывается в kv['refs:<id>'].
 async function noteReferral(row, ref) {
   try {
@@ -261,8 +299,14 @@ app.post('/api/register', wrap(async (req, res) => {
   if (prof.error) return res.status(400).json(prof);
   const reqd = readRequired(b);
   if (reqd.error) return res.status(400).json(reqd);
-  let row = await db.createAccount({ id: crypto.randomUUID(), username, pass_hash: await hashPassword(password), ...prof, ...reqd });
+  const email = String(b.email || '').trim().toLowerCase();
+  if (email && !validEmail(email)) return res.status(400).json({ error: 'email' });
+  if (email && await db.findByEmail(email)) return res.status(409).json({ error: 'emailTaken' });
+  const agree = readConsents(b);
+  if (agree.error) return res.status(400).json(agree);
+  let row = await db.createAccount({ id: crypto.randomUUID(), username, pass_hash: await hashPassword(password), email: email || null, ...prof, ...reqd });
   if (!row) return res.status(409).json({ error: 'taken' });
+  await saveConsents(row.id, agree);
   row = await applyRatingChoice(row, b.consent);
   await noteReferral(row, b.ref);
   await newSession(row, res);
@@ -270,8 +314,9 @@ app.post('/api/register', wrap(async (req, res) => {
 
 app.post('/api/login', wrap(async (req, res) => {
   if (limited(req)) return res.status(429).json({ error: 'limit' });
-  const username = String(req.body?.username || '').trim().toLowerCase();
-  const row = await db.findByUsername(username);
+  // Входить можно по логину или по почте, привязанной к аккаунту.
+  const login = String(req.body?.login ?? req.body?.username ?? '').trim().toLowerCase();
+  const row = login.includes('@') ? await db.findByEmail(login) : await db.findByUsername(login);
   if (!row || !(await checkPassword(String(req.body?.password || ''), row.pass_hash))) return res.status(401).json({ error: 'wrong' });
   await newSession(row, res);
 }));
@@ -280,7 +325,7 @@ app.post('/api/logout', auth, wrap(async (req, res) => { await db.deleteSession(
 
 app.get('/api/me', auth, wrap(async (req, res) => {
   const [stats, mocks] = await Promise.all([db.profileStats(req.player.id), db.mockSummary(req.player.id)]);
-  res.json({ user: store.PUBLIC(req.player), ...stats, mocks });
+  res.json({ user: store.PUBLIC(req.player), ...stats, mocks, mk: mediaKey(req.player.id) });
 }));
 
 // Дополнительные поля профиля: о себе, цель на ЕНТ, комбинация, цвет аватара.
@@ -374,9 +419,13 @@ app.post('/api/google/redirect', express.urlencoded({ extended: false, limit: '2
   const cookie = /(?:^|;\s*)g_csrf_token=([^;]+)/.exec(req.headers.cookie || '')?.[1];
   const cred = String(body.credential || '');
   const ok = cookie && body.g_csrf_token && cookie === body.g_csrf_token && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(cred);
+  // Встроенный скрипт этой страницы разрешаем по хешу: общая CSP сайта его бы заблокировала.
+  const js = `try{${ok ? `sessionStorage.setItem('ba_gcred',${JSON.stringify(cred)});` : `sessionStorage.setItem('ba_gerr','google');`}}catch(e){}
+var r='/login';try{r=sessionStorage.getItem('ba_greturn')||'/login'}catch(e){}if(!/^\\/(?!\\/)/.test(r))r='/login';location.replace(r);`;
+  const h = crypto.createHash('sha256').update(js).digest('base64');
+  res.set('Content-Security-Policy', `default-src 'none'; script-src 'sha256-${h}'; base-uri 'none'; frame-ancestors 'none'`);
   res.set('Cache-Control', 'no-store').type('html').send(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bilim Arena</title>
-<script>try{${ok ? `sessionStorage.setItem('ba_gcred',${JSON.stringify(cred)});` : `sessionStorage.setItem('ba_gerr','google');`}}catch(e){}
-var r='/login';try{r=sessionStorage.getItem('ba_greturn')||'/login'}catch(e){}if(!/^\\/(?!\\/)/.test(r))r='/login';location.replace(r);</script>`);
+<script>${js}</script>`);
 });
 
 app.get('/api/config', (req, res) => res.json({ googleClientId: GOOGLE_CLIENT_ID || null }));
@@ -419,8 +468,11 @@ app.post('/api/google/complete', wrap(async (req, res) => {
   if (!validUsername(username)) return res.status(400).json({ error: 'username' });
   const reqd = readRequired(b);
   if (reqd.error) return res.status(400).json(reqd);
+  const agree = readConsents(b);
+  if (agree.error) return res.status(400).json(agree);
   let row = await db.createAccount({ id: crypto.randomUUID(), username, pass_hash: null, google_sub: g.sub, email: g.email, ...prof, ...reqd });
   if (!row) return res.status(409).json({ error: 'taken' });
+  await saveConsents(row.id, agree);
   row = await applyRatingChoice(row, b.consent);
   await noteReferral(row, b.ref);
   pendingGoogle.delete(b.pending);

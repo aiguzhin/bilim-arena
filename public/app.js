@@ -118,7 +118,7 @@
     const next = getAccounts()[0];
     setToken(next ? next.token : ''); me = null; room = null; current = null; lastEnd = null;
     socket.disconnect(); renderChip();
-    if (next) { history.replaceState({}, '', '/me'); }
+    history.replaceState({}, '', next ? '/me' : '/login');
     route();
   }
   function switchTo(token) {
@@ -208,22 +208,34 @@
     const tab = path === '/' ? 'home' : path.startsWith('/ent') ? 'ent' : path === '/practice' ? 'practice' : path === '/games' || path === '/play' || path.startsWith('/b/') ? 'games' : path === '/me' || path.startsWith('/me/') || path.startsWith('/settings') ? 'me' : '';
     document.querySelectorAll('#tabbar [data-tab]').forEach(a => a.toggleAttribute('aria-current', a.dataset.tab === tab));
     markNav(path);
+    document.body.classList.toggle('on-auth', ['/login', '/register', '/forgot'].includes(path));
     window.scrollTo(0, 0);
     app.classList.remove('fx-page'); void app.offsetWidth; app.classList.add('fx-page');
-    if (!meta.count) meta = await fetch('/api/subjects').then(r => r.json()).catch(() => meta);
     if (!me && getToken()) {
-      try { const r = await api('/api/me'); me = r.user; useSettings(me.settings); renderChip(); socket.connect(); SOC.refreshBadge(); CHAT.refreshBadge(); } catch {}
+      try { const r = await api('/api/me'); me = r.user; window.BA_MK = r.mk; useSettings(me.settings); renderChip(); socket.connect(); SOC.refreshBadge(); CHAT.refreshBadge(); }
+      catch (x) { return x.code === 'auth' ? undefined : viewOffline(); } // при 401 signOut() уже перерисовал страницу входа
     }
+    // Без входа доступны только вход, регистрация, восстановление пароля, документы и ссылка для родителей.
     if (path === '/privacy') return viewPrivacy();
-    if (path === '/login' || path === '/register') return me && path === '/register' ? go('/') : viewAuth(path === '/login');
-    if (path === '/forgot') return viewForgot();
-    if (path === '/try') return EDU.tryView(eduCtx);
+    if (path === '/terms') return viewTerms();
+    if (path.startsWith('/parent/')) return PLAN.view(path);
+    if (path === '/forgot') return me ? go('/') : viewForgot();
+    if (path === '/login' || path === '/register') {
+      // ?add=1 — добавить ещё один аккаунт, оставаясь во входе текущего.
+      const adding = new URLSearchParams(location.search).has('add');
+      if (me && !adding) { history.replaceState({}, '', nextPath()); return route(); }
+      return viewAuth(adding);
+    }
+    if (!me) {
+      const want = path + location.search;
+      history.replaceState({}, '', path === '/' ? '/login' : '/login?next=' + encodeURIComponent(want));
+      return viewAuth(false);
+    }
+    if (!meta.count) meta = await api('/api/subjects').catch(() => meta);
     if (path === '/unis' || path.startsWith('/unis/')) return UNI.view(path);
     if (path === '/theory' || path.startsWith('/theory/')) return THEORY.view(path);
     if (path === '/admin') return ADMIN.view();
-    if (path.startsWith('/parent/')) return PLAN.view(path);
     if (path === '/about') return viewAbout();
-    if (!me) return path === '/' ? viewWelcome() : viewAuth();
     if (path === '/friends') return SOC.view();
     if (path === '/games') return GAMES.view(path);
     if (path === '/plan') return PLAN.view(path);
@@ -426,7 +438,7 @@
   // Подвал: ссылки и переключатель темы (доступен и без входа).
   function footer() {
     const th = document.documentElement.dataset.theme || 'system', A = L.acc;
-    return `<footer class="foot"><div class="wrap foot__in"><span>© ${new Date().getFullYear()} Bilim Arena · <a href="/theory" data-link>${lang === 'kk' ? 'ҰБТ теориясы' : 'Теория ЕНТ'}</a> · <a href="/about" data-link>${L.navAbout}</a> · <a href="/privacy" data-link>${L.privTitle}</a></span>
+    return `<footer class="foot"><div class="wrap foot__in"><span>© ${new Date().getFullYear()} <span translate="no">Bilim Arena</span> · ${me ? `<a href="/theory" data-link>${lang === 'kk' ? 'ҰБТ теориясы' : 'Теория ЕНТ'}</a> · <a href="/about" data-link>${L.navAbout}</a> · ` : ''}<a href="/terms" data-link>${lang === 'kk' ? 'Ережелер' : 'Правила'}</a> · <a href="/privacy" data-link>${L.privTitle}</a></span>
       <div class="seg3 foot__theme" role="group" aria-label="${A.quickTheme}">${[['light', A.themeLight], ['dark', A.themeDark], ['system', A.themeSystem]].map(([v, n]) => `<button type="button" data-ftheme="${v}" aria-pressed="${th === v}">${n}</button>`).join('')}</div></div></footer>`;
   }
   document.addEventListener('click', e => {
@@ -980,25 +992,28 @@
         <div class="field"><span>${lang === 'kk' ? 'Мен' : 'Я'}</span><div class="rolepick"><label><input type="radio" name="role" value="student" checked><span>${lang === 'kk' ? 'Оқушымын' : 'Ученик'}</span></label><label><input type="radio" name="role" value="teacher"><span>${lang === 'kk' ? 'Мұғаліммін' : 'Учитель'}</span></label></div><small class="rolepick__hint" hidden>${lang === 'kk' ? 'Мұғалім сынып ашып, оқушыларды кодпен қосады, жарыс өткізеді және әр оқушының нәтижесін көреді.' : 'Учитель открывает класс, приглашает учеников по коду, проводит соревнования и видит результаты каждого.'}</small></div>
             <label class="field"><span>${L.fName}</span><input name="name" maxlength="24" value="${esc(name)}" placeholder="${L.fNamePh}"></label>
         ${optSchool()}
-        <label class="check"><input type="checkbox" name="consent"> <span>${AT().consent}</span></label>
+        ${consentsHtml()}
         <p class="form-error" id="gError" role="alert"></p>
         <button class="btn btn--block" id="gBtn">${L.gFinish}</button>
       </form>
     </div></div>`;
     const f = $('#gForm').elements;
-    roleHint($('#gForm'));
+    roleHint($('#gForm')); wireConsents($('#gForm'));
     attachSchoolSuggest(f.school, f.city);
     $('#gForm').onsubmit = async e => {
       e.preventDefault();
-      $('#gBtn').disabled = true; $('#gError').textContent = '';
+      const miss = consentError(f);
+      fieldError($('#gForm'), miss, $('#gError')); if (miss) return;
+      $('#gBtn').disabled = true;
       try {
-        const r = await api('/api/google/complete', { method: 'POST', body: { pending, ref: refOf(), username: f.username.value, name: f.name.value, city: f.city.value, school: f.school.value, consent: f.consent.checked } });
+        const r = await api('/api/google/complete', { method: 'POST', body: { pending, ref: refOf(), username: f.username.value, name: f.name.value, city: f.city.value, school: f.school.value, ...readConsents(f) } });
         signIn(r.token, r.user);
         if (f.role.value === 'teacher') return becomeTeacher();
+        history.replaceState({}, '', nextPath());
         route();
       } catch (x) {
         if (x.code === 'expired') return viewAuth();
-        $('#gError').textContent = L.err[x.code] || L.err.server; $('#gBtn').disabled = false;
+        fieldError($('#gForm'), x.code || 'server', $('#gError')); $('#gBtn').disabled = false;
       }
     };
     focusIfDesktop(f.username.value ? f.name.value ? f.city : f.name : f.username);
@@ -1014,148 +1029,204 @@
 
   // ---------- вход и регистрация ----------
   const AT = () => lang === 'kk' ? {
-    userHint: 'Латын әріптері, сандар, «_» және «.», 3–20 таңба', passHint: 'Кемінде 6 таңба', show: 'Көрсету', hide: 'Жасыру',
-    nameHint: 'Басқа оқушыларға көрінеді', optTitle: 'Мектеп пен қала — қаласаңыз',
-    optText: 'Мектеп рейтингі, мектеп чаты мен мектеп турнирлері үшін керек. Кейін профильде толтыруға болады.',
+    h: 'ҰБТ-ға тақырып бойынша дайындық',
+    lead: '10 сұрақтан жаттығу, әр жауаптан кейін қатенің талдауы, теория, сынақ ҰБТ және ЖОО таңдау. Тегін, қазақ және орыс тілінде.',
+    facts: ['Әр жауаптан кейін шешуі мен теориясы', 'Әлсіз тақырыптар мен қателер тізімі бір жерде', 'Сынақ ҰБТ: 240 минут, нәтиже пәндер бойынша'],
+    login: 'Пошта немесе логин', loginPh: 'aigerim_07 немесе пошта', userHint: 'Латын әріптері, сандар, «_» және «.», 3–20 таңба. Логин профиліңіздің сілтемесінде басқаларға көрінеді.',
+    email: 'Пошта (міндетті емес)', emailHint: 'Поштамен кіру үшін. Басқаларға көрсетілмейді.',
+    passHint: 'Кемінде 6 таңба', show: 'Көрсету', hide: 'Жасыру', showLbl: 'Құпиясөзді көрсету', hideLbl: 'Құпиясөзді жасыру',
+    nameHint: 'Басқа оқушыларға көрінеді: профильде, баттлда, чатта және рұқсат етсеңіз — рейтингте. Шын атыңыздың орнына лақап ат жазуға болады.',
+    optTitle: 'Мектеп пен қала — қаласаңыз', optText: 'Профильде және мектеп рейтингінде көрінеді, мектеп чаты мен турнирлері үшін керек. Кейін толтыруға болады.',
     consent: 'Атым мен мектебімді оқушылар рейтингінде көрсету (баптауларда өзгертуге болады)',
-    forgot: 'Құпиясөзді ұмыттыңыз ба?', guestNote: 'Бұл бөлім кіргеннен кейін ашылады.',
-    freeT: 'Тіркелусіз', free: ['Тақырыптар бойынша теория', 'Жаттығу үлгісі — 5 сұрақ', 'ЖОО мен гранттар'], accT: 'Аккаунтпен', acc: ['Сынақ ҰБТ мен нәтижелер', 'Тақырып бойынша жаттығу және қателер тізімі', 'Бетбелгілер, прогресс, сынып пен ойындар'], tryBtn: 'Тіркелусіз көру'
+    ageQ: 'Жасыңыз', adult: '18 жастан асқанмын', minor: '18-ге толмағанмын',
+    parent: 'Ата-анам немесе заңды өкілім тіркелуімді біледі және ережелер мен құпиялық саясатымен келіседі',
+    terms: (a, b) => `${a} және ${b} оқыдым, келісемін`, termsA: 'Ережелерді', termsB: 'құпиялық саясатын',
+    forgot: 'Құпиясөзді ұмыттыңыз ба?', noAcc: 'Аккаунтыңыз жоқ па?', haveAcc: 'Аккаунтыңыз бар ма?',
+    docs: 'Құжаттар', gated: 'Бұл бет кіргеннен кейін ашылады.'
   } : {
-    userHint: 'Латиница, цифры, «_» и «.», от 3 до 20 символов', passHint: 'Не короче 6 символов', show: 'Показать', hide: 'Скрыть',
-    nameHint: 'Видно другим ученикам', optTitle: 'Школа и город — по желанию',
-    optText: 'Нужны для рейтинга школы, чата школы и школьных турниров. Можно заполнить позже в профиле.',
+    h: 'Подготовка к ЕНТ по темам',
+    lead: 'Тренировки по 10 вопросов с разбором каждой ошибки, теория, пробный ЕНТ и подбор вузов. Бесплатно, на казахском и русском.',
+    facts: ['Решение и теория после каждого ответа', 'Слабые темы и список ошибок в одном месте', 'Пробный ЕНТ на 240 минут с итогом по предметам'],
+    login: 'Почта или логин', loginPh: 'aigerim_07 или почта', userHint: 'Латиница, цифры, «_» и «.», от 3 до 20 символов. Логин виден другим в ссылке на ваш профиль.',
+    email: 'Почта (необязательно)', emailHint: 'Чтобы входить по почте. Другим не показывается.',
+    passHint: 'Не короче 6 символов', show: 'Показать', hide: 'Скрыть', showLbl: 'Показать пароль', hideLbl: 'Скрыть пароль',
+    nameHint: 'Видно другим ученикам: в профиле, баттлах, чатах и — если разрешите — в рейтинге. Можно указать ник вместо настоящего имени.',
+    optTitle: 'Школа и город — по желанию', optText: 'Видны в профиле и рейтинге школы, нужны для чата и турниров школы. Можно заполнить позже.',
     consent: 'Показывать моё имя и школу в рейтинге учеников (можно изменить в настройках)',
-    forgot: 'Забыли пароль?', guestNote: 'Этот раздел открывается после входа.',
-    freeT: 'Без аккаунта', free: ['Теория по темам', 'Пример тренировки — 5 вопросов', 'Вузы и гранты'], accT: 'С аккаунтом', acc: ['Пробный ЕНТ и результаты', 'Тренировка по темам и список ошибок', 'Закладки, прогресс, класс и игры'], tryBtn: 'Посмотреть без регистрации'
+    ageQ: 'Возраст', adult: 'Мне 18 лет или больше', minor: 'Мне меньше 18 лет',
+    parent: 'Мой родитель или законный представитель знает о регистрации и согласен с правилами и политикой конфиденциальности',
+    terms: (a, b) => `Я прочитал(а) и принимаю ${a} и ${b}`, termsA: 'правила', termsB: 'политику конфиденциальности',
+    forgot: 'Забыли пароль?', noAcc: 'Нет аккаунта?', haveAcc: 'Уже есть аккаунт?',
+    docs: 'Документы', gated: 'Эта страница откроется после входа.'
   };
   const optSchool = () => `<details class="optf"><summary>${AT().optTitle}</summary><p class="muted">${AT().optText}</p>
     <label class="field"><span>${L.fCity}</span><select name="city">${$('#citySelect').innerHTML}</select></label>
-    <label class="field"><span>${L.fSchool}</span><input name="school" maxlength="60" placeholder="${L.fSchoolPh}"></label></details>`;
-  const accessHtml = (h = 3) => `<div class="access"><div><h${h}>${AT().freeT}</h${h}><ul>${AT().free.map(x => `<li>${x}</li>`).join('')}</ul></div><div><h${h}>${AT().accT}</h${h}><ul>${AT().acc.map(x => `<li>${x}</li>`).join('')}</ul></div></div>`;
+    <label class="field"><span>${L.fSchool}</span><input name="school" maxlength="60" autocomplete="off" placeholder="${L.fSchoolPh}"></label></details>`;
+  // Обязательные согласия (правила, политика, согласие родителя для младше 18) — общие для обычной регистрации и входа через Google.
+  const consentsHtml = () => {
+    const T = AT(), docA = `<a href="/terms" target="_blank" rel="noopener">${T.termsA}</a>`, docB = `<a href="/privacy" target="_blank" rel="noopener">${T.termsB}</a>`;
+    return `<label class="check"><input type="checkbox" name="consent"> <span>${T.consent}</span></label>
+      <fieldset class="field agepick" id="ageSet"><legend>${T.ageQ}</legend>
+        <label class="radio"><input type="radio" name="age" value="adult"> <span>${T.adult}</span></label>
+        <label class="radio"><input type="radio" name="age" value="minor"> <span>${T.minor}</span></label>
+      </fieldset>
+      <label class="check" id="parentRow" hidden><input type="checkbox" name="parent"> <span>${T.parent}</span></label>
+      <label class="check"><input type="checkbox" name="terms"> <span>${T.terms(docA, docB)}</span></label>`;
+  };
+  const wireConsents = form => {
+    const sync = () => { const minor = form.querySelector('input[name=age]:checked')?.value === 'minor'; form.querySelector('#parentRow').hidden = !minor; if (!minor) form.elements.parent.checked = false; };
+    form.querySelectorAll('input[name=age]').forEach(i => i.addEventListener('change', sync));
+  };
+  const readConsents = f => ({ terms: f.terms.checked, age: f.age.value || null, parent: f.parent.checked, consent: f.consent.checked });
+  // Проверка согласий до отправки: возвращает код ошибки для первого незаполненного.
+  const consentError = f => !f.age.value ? 'age' : f.age.value === 'minor' && !f.parent.checked ? 'parent' : !f.terms.checked ? 'terms' : null;
 
+  // Куда вернуть после входа: только адрес этого сайта и не сама страница входа.
+  const nextPath = () => {
+    const n = new URLSearchParams(location.search).get('next') || '';
+    return /^\/(?!\/)/.test(n) && !/^\/(login|register|forgot)\b/.test(n) ? n : '/';
+  };
+
+  // Ошибка рядом с полем: текст под полем, поле помечено для экранного диктора и получает фокус.
+  const AUTH_FIELD = { wrong: 'login', username: 'username', taken: 'username', email: 'email', emailTaken: 'email', password: 'password', name: 'name', city: 'city', school: 'school', terms: 'terms', age: 'age', parent: 'parent' };
+  function fieldError(form, code, generalEl) {
+    form.querySelectorAll('.ferr').forEach(el => el.remove());
+    form.querySelectorAll('[aria-invalid]').forEach(el => { el.removeAttribute('aria-invalid'); el.removeAttribute('aria-errormessage'); });
+    generalEl.textContent = '';
+    if (!code) return;
+    const msg = L.err[code] || L.err.server;
+    const name = AUTH_FIELD[code];
+    let el = name && form.elements[name];
+    if (el && el instanceof RadioNodeList) el = el[0];
+    if (!el) { generalEl.textContent = msg; return; }
+    if (el.closest('details')) el.closest('details').open = true;
+    const host = el.closest('fieldset') || el.closest('.field') || el.closest('.check');
+    const id = 'ferr-' + name;
+    host.insertAdjacentHTML('beforeend', `<small class="ferr" id="${id}" role="alert">${esc(msg)}</small>`);
+    (el.closest('fieldset') ? el.closest('fieldset').querySelectorAll('input') : [el]).forEach(i => { i.setAttribute('aria-invalid', 'true'); i.setAttribute('aria-errormessage', id); });
+    el.focus();
+  }
+  const pwField = (name, ac) => `<span class="pw"><input name="${name}" type="password" maxlength="72" autocomplete="${ac}" required><button type="button" class="pw__eye" aria-pressed="false" aria-label="${AT().showLbl}">${AT().show}</button></span>`;
+  const wirePw = root => root.querySelectorAll('.pw__eye').forEach(b => b.onclick = () => {
+    const i = b.previousElementSibling, on = i.type === 'password';
+    i.type = on ? 'text' : 'password'; b.textContent = on ? AT().hide : AT().show;
+    b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? AT().hideLbl : AT().showLbl);
+  });
+
+  // Стартовый экран: кратко о проекте и вкладки «Войти / Регистрация». Работает без входа на ru и kk.
   function viewAuth(adding) {
     setTitle(L.tabLogin);
+    document.body.classList.add('on-auth');
     const T = AT();
-    const invite = /^\/b\/[A-Z0-9]{5}$/i.test(location.pathname);
-    const gated = !adding && location.pathname !== '/' && !invite;
     const qmode = new URLSearchParams(location.search).get('mode');
-    let tab = (['login', 'register'].includes(qmode) ? qmode : null) || (location.pathname === '/register' ? 'register' : null) || sessionStorage.getItem('ba_authtab') || 'register';
+    const gated = !adding && nextPath() !== '/';
+    let tab = (['login', 'register'].includes(qmode) ? qmode : null) || (location.pathname === '/register' ? 'register' : null) || sessionStorage.getItem('ba_authtab') || 'login';
     app.innerHTML = `
-    <section class="auth">
+    <section class="auth start">
       <div class="wrap auth__grid">
         <div class="auth__pitch">
-          <h1>${L.heroTitle}</h1>
-          <p class="hero__lead">${invite ? L.inviteNote : gated ? T.guestNote : L.authLead}</p>
-          ${accessHtml(2)}
-          <p><a class="btn btn--ghost btn--sm" href="/try" data-link>${T.tryBtn}</a></p>
+          <p class="start__brand" translate="no">Bilim Arena</p>
+          <h1>${T.h}</h1>
+          <p class="hero__lead">${gated ? `<b>${T.gated}</b> ` : ''}${T.lead}</p>
+          <ul class="start__facts">${T.facts.map(x => `<li>${x}</li>`).join('')}</ul>
         </div>
         <div class="auth__card panel">
+          ${adding && me ? `<div class="addacc"><span>${L.acc.addingNote}</span><a href="/me" data-link>${L.cancel}</a></div>` : ''}
+          <div class="tabs-sm" role="tablist" aria-label="${L.tabLogin} / ${L.tabRegister}">
+            <button type="button" role="tab" id="tab-login" aria-controls="loginPanel" data-auth="login">${L.tabLogin}</button>
+            <button type="button" role="tab" id="tab-register" aria-controls="regPanel" data-auth="register">${L.tabRegister}</button>
+          </div>
           <div class="gblock" hidden>
             <div id="gBtnBox" class="gbtn"></div>
             <div class="or"><span>${L.or}</span></div>
           </div>
           <p class="form-error" id="gAuthError" role="alert"></p>
-          ${adding && me ? `<div class="addacc"><span>${L.acc.addingNote}</span><a href="/me" data-link>${L.cancel}</a></div>` : ''}
-          <div class="tabs-sm" role="tablist">
-            <button type="button" role="tab" data-auth="register">${L.tabRegister}</button>
-            <button type="button" role="tab" data-auth="login">${L.tabLogin}</button>
-          </div>
-          <form id="authForm" class="auth__form" novalidate>
-            <label class="field"><span>${L.fUsername}</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required placeholder="aigerim_07"><small class="reg">${T.userHint}</small></label>
-            <label class="field"><span>${L.fPassword}</span><span class="pw"><input name="password" type="password" maxlength="72" required><button type="button" class="pw__eye" id="pwEye" aria-pressed="false">${T.show}</button></span><small class="reg">${T.passHint}</small></label>
-            <a class="auth__forgot login-only" href="/forgot" data-link>${T.forgot}</a>
-            <div class="field reg"><span>${lang === 'kk' ? 'Мен' : 'Я'}</span><div class="rolepick"><label><input type="radio" name="role" value="student" checked><span>${lang === 'kk' ? 'Оқушымын' : 'Ученик'}</span></label><label><input type="radio" name="role" value="teacher"><span>${lang === 'kk' ? 'Мұғаліммін' : 'Учитель'}</span></label></div><small class="rolepick__hint" hidden>${lang === 'kk' ? 'Мұғалім сынып ашып, оқушыларды кодпен қосады, жарыс өткізеді және әр оқушының нәтижесін көреді.' : 'Учитель открывает класс, приглашает учеников по коду, проводит соревнования и видит результаты каждого.'}</small></div>
-            <label class="field reg"><span>${L.fName}</span><input name="name" maxlength="24" autocomplete="nickname" placeholder="${L.fNamePh}"><small>${T.nameHint}</small></label>
-            <div class="reg">${optSchool()}</div>
-            <label class="check reg"><input type="checkbox" name="consent"> <span>${T.consent}</span></label>
-            <p class="form-error" id="authError" role="alert"></p>
-            <button class="btn btn--block" id="authBtn"></button>
-          </form>
+          <div role="tabpanel" id="loginPanel" aria-labelledby="tab-login"><form id="loginForm" class="auth__form" novalidate>
+            <label class="field"><span>${T.login}</span><input name="login" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" required placeholder="${T.loginPh}"></label>
+            <label class="field"><span>${L.fPassword}</span>${pwField('password', 'current-password')}</label>
+            <p class="form-error" id="loginError" role="alert"></p>
+            <button class="btn btn--block" id="loginBtn">${L.loginBtn}</button>
+            <p class="auth__alt"><a href="/forgot" data-link>${T.forgot}</a></p>
+            <p class="auth__alt muted">${T.noAcc} <button type="button" class="linkbtn" data-auth="register">${L.tabRegister}</button></p>
+          </form></div>
+          <div role="tabpanel" id="regPanel" aria-labelledby="tab-register"><form id="regForm" class="auth__form" novalidate>
+            <label class="field"><span>${L.fUsername}</span><input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="20" required placeholder="aigerim_07"><small>${T.userHint}</small></label>
+            <label class="field"><span>${T.email}</span><input name="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="120" placeholder="name@mail.kz"><small>${T.emailHint}</small></label>
+            <label class="field"><span>${L.fPassword}</span>${pwField('password', 'new-password')}<small>${T.passHint}</small></label>
+            <label class="field"><span>${L.fName}</span><input name="name" maxlength="24" autocomplete="nickname" required placeholder="${L.fNamePh}"><small>${T.nameHint}</small></label>
+            <fieldset class="field"><legend>${lang === 'kk' ? 'Мен' : 'Я'}</legend><div class="rolepick"><label><input type="radio" name="role" value="student" checked><span>${lang === 'kk' ? 'Оқушымын' : 'Ученик'}</span></label><label><input type="radio" name="role" value="teacher"><span>${lang === 'kk' ? 'Мұғаліммін' : 'Учитель'}</span></label></div><small class="rolepick__hint" hidden>${lang === 'kk' ? 'Мұғалім сынып ашып, оқушыларды кодпен қосады, жарыс өткізеді және әр оқушының нәтижесін көреді.' : 'Учитель открывает класс, приглашает учеников по коду, проводит соревнования и видит результаты каждого.'}</small></fieldset>
+            ${optSchool()}
+            ${consentsHtml()}
+            <p class="form-error" id="regError" role="alert"></p>
+            <button class="btn btn--block" id="regBtn">${L.registerBtn}</button>
+            <p class="auth__alt muted">${T.haveAcc} <button type="button" class="linkbtn" data-auth="login">${L.tabLogin}</button></p>
+          </form></div>
+          <p class="auth__docs muted">${T.docs}: <a href="/terms" data-link>${lang === 'kk' ? 'Ережелер' : 'Правила'}</a> · <a href="/privacy" data-link>${L.privTitle}</a></p>
         </div>
       </div>
     </section>
     ${footer()}`;
-    const form = $('#authForm'), f = form.elements;
-    const setTab = t => {
-      tab = t; sessionStorage.setItem('ba_authtab', t);
-      app.querySelectorAll('[data-auth]').forEach(b => b.setAttribute('aria-selected', b.dataset.auth === t));
-      form.querySelectorAll('.reg').forEach(el => { el.hidden = t !== 'register'; });
-      form.querySelectorAll('.login-only').forEach(el => { el.hidden = t !== 'login'; });
-      f.password.autocomplete = t === 'register' ? 'new-password' : 'current-password';
-      $('#authBtn').textContent = t === 'register' ? L.registerBtn : L.loginBtn;
-      $('#authError').textContent = '';
+    const lf = $('#loginForm'), rf = $('#regForm');
+    const setTab = (t, focus) => {
+      tab = t; try { sessionStorage.setItem('ba_authtab', t); } catch {}
+      app.querySelectorAll('[role=tab][data-auth]').forEach(b => { const on = b.dataset.auth === t; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+      $('#loginPanel').hidden = t !== 'login'; $('#regPanel').hidden = t !== 'register';
+      if (focus) (t === 'login' ? lf.elements.login : rf.elements.username).focus();
     };
-    app.querySelectorAll('[data-auth]').forEach(b => b.onclick = () => setTab(b.dataset.auth));
+    app.querySelectorAll('[data-auth]').forEach(b => b.onclick = () => setTab(b.dataset.auth, b.getAttribute('role') !== 'tab'));
+    // Стрелки переключают вкладки, как положено для role=tablist.
+    app.querySelector('[role=tablist]').addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      setTab(tab === 'login' ? 'register' : 'login'); app.querySelector(`#tab-${tab}`).focus();
+    });
     setTab(tab);
-    roleHint(form);
-    attachSchoolSuggest(f.school, f.city);
-    $('#pwEye').onclick = e => { const on = f.password.type === 'password'; f.password.type = on ? 'text' : 'password'; e.currentTarget.textContent = on ? T.hide : T.show; e.currentTarget.setAttribute('aria-pressed', on); };
-    form.onsubmit = async e => {
-      e.preventDefault();
-      const btn = $('#authBtn'); if (btn.disabled) return;
-      const miss = firstMissing(form, ['username', 'password']);
-      const MISS = { username: 'username', password: 'password' };
-      if (miss) return formError(form, $('#authError'), tab === 'login' && miss === 'username' ? 'wrong' : MISS[miss]);
-      formError(form, $('#authError'), null);
-      btn.disabled = true; btn.classList.add('is-busy');
-      try {
-        const body = tab === 'register'
-          ? { ref: refOf(), username: f.username.value, password: f.password.value, name: f.name.value, city: f.city.value, school: f.school.value, consent: f.consent.checked }
-          : { username: f.username.value, password: f.password.value };
-        const r = await api(tab === 'register' ? '/api/register' : '/api/login', { method: 'POST', body });
-        leaveRoom(); socket.disconnect();
-        signIn(r.token, r.user);
-        if (tab === 'register' && f.role.value === 'teacher') return becomeTeacher();
-        history.replaceState({}, '', adding && getAccounts().length > 1 ? '/me' : location.pathname === '/login' || location.pathname === '/register' ? '/' : location.pathname + location.search);
-        route();
-      } catch (x) { btn.disabled = false; btn.classList.remove('is-busy'); formError(form, $('#authError'), x.code || 'server'); }
+    wirePw(app); roleHint(rf); wireConsents(rf);
+    attachSchoolSuggest(rf.elements.school, rf.elements.city);
+    const done = r => {
+      try { sessionStorage.setItem('ba_authtab', 'login'); } catch {} // в следующий раз — сразу вход
+      leaveRoom(); socket.disconnect();
+      signIn(r.token, r.user);
+      if (r.isNew && rf.elements.role.value === 'teacher') return becomeTeacher();
+      history.replaceState({}, '', adding && getAccounts().length > 1 ? '/me' : nextPath());
+      route();
     };
-    focusIfDesktop(f.username);
+    const busy = (btn, on) => { btn.disabled = on; btn.classList.toggle('is-busy', on); };
+    lf.onsubmit = async e => {
+      e.preventDefault();
+      const f = lf.elements, btn = $('#loginBtn'); if (btn.disabled) return;
+      const miss = !f.login.value.trim() ? 'wrong' : !f.password.value ? 'password' : null;
+      fieldError(lf, miss, $('#loginError')); if (miss) return;
+      busy(btn, true);
+      try { done(await api('/api/login', { method: 'POST', body: { login: f.login.value, password: f.password.value } })); }
+      catch (x) { busy(btn, false); x.code === 'wrong' ? ($('#loginError').textContent = L.err.wrong, f.password.focus()) : fieldError(lf, x.code || 'server', $('#loginError')); }
+    };
+    rf.onsubmit = async e => {
+      e.preventDefault();
+      const f = rf.elements, btn = $('#regBtn'); if (btn.disabled) return;
+      const uname = f.username.value.trim();
+      const miss = !/^[a-z0-9_.]{3,20}$/i.test(uname) ? 'username'
+        : f.email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email.value.trim()) ? 'email'
+        : f.password.value.length < 6 ? 'password' : f.name.value.trim().length < 2 ? 'name' : consentError(f);
+      fieldError(rf, miss, $('#regError')); if (miss) return;
+      busy(btn, true);
+      try {
+        const r = await api('/api/register', { method: 'POST', body: { ref: refOf(), username: uname, email: f.email.value.trim(), password: f.password.value, name: f.name.value, city: f.city.value, school: f.school.value, ...readConsents(f) } });
+        done({ ...r, isNew: true });
+      } catch (x) { busy(btn, false); fieldError(rf, x.code || 'server', $('#regError')); }
+    };
+    focusIfDesktop(tab === 'login' ? lf.elements.login : rf.elements.username);
     googleButton($('#gBtnBox'), async credential => {
       $('#gAuthError').textContent = '';
       try {
         const r = await api('/api/google', { method: 'POST', body: { credential } });
         if (r.needProfile) return viewGoogleProfile(r.pending, r.name, r.username);
         socket.disconnect(); signIn(r.token, r.user);
-        if (adding) history.replaceState({}, '', '/me');
+        history.replaceState({}, '', adding ? '/me' : nextPath());
         route();
       } catch (x) { $('#gAuthError').textContent = L.err[x.code] || L.err.server; }
     });
   }
 
-  // Главная для гостя: что можно делать на сайте и что доступно без аккаунта.
-  function viewWelcome() {
-    setTitle();
-    const kk = lang === 'kk';
-    const T = kk ? {
-      h: 'ҰБТ-ға тақырып бойынша дайындық',
-      lead: '10 сұрақтан шешіп, әр жауаптан кейін қатенің талдауын бірден көріңіз. Тегін, қазақ және орыс тілінде.',
-      tryB: 'Тіркелусіз байқап көру', reg: 'немесе аккаунт ашу',
-      how: 'Қалай жұмыс істейді',
-      steps: [['Пән мен тақырыпты таңдаңыз', 'Міндетті пәндер және профильдік пәндердің 12 комбинациясы.'], ['10 сұрақ шешіңіз', 'Таймерсіз, өз қарқыныңызбен. Қиын сұрақты бетбелгіге қосуға болады.'], ['Талдауды қараңыз', 'Сіздің жауабыңыз, дұрыс жауап, шешуі және тақырып теориясы.'], ['Прогресті бақылаңыз', 'Әлсіз тақырыптар, қателер тізімі және сынақ ҰБТ нәтижелері.']],
-      access: 'Не қолжетімді', note: 'Тапсырмалар ҰБТ-ның ашық спецификациясы бойынша құрастырылған, бірақ нақты емтихан тапсырмалары емес. Сайт нәтижеге кепілдік бермейді — ол жүйелі дайындалуға көмектеседі.',
-      theory: 'Теориядан бастау'
-    } : {
-      h: 'Подготовка к ЕНТ по темам',
-      lead: 'Решайте по 10 вопросов и сразу смотрите разбор каждой ошибки. Бесплатно, на казахском и русском.',
-      tryB: 'Попробовать без регистрации', reg: 'или создать аккаунт',
-      how: 'Как это устроено',
-      steps: [['Выберите предмет и тему', 'Обязательные предметы и 12 комбинаций профильных.'], ['Решите 10 вопросов', 'Без таймера, в своём темпе. Сложный вопрос можно добавить в закладки.'], ['Посмотрите разбор', 'Ваш ответ, верный ответ, решение и теория по теме.'], ['Следите за прогрессом', 'Слабые темы, список ошибок и результаты пробных ЕНТ.']],
-      access: 'Что доступно', note: 'Задания составлены по открытой спецификации ЕНТ, но это не задания настоящего экзамена. Сайт не гарантирует результат — он помогает готовиться регулярно.',
-      theory: 'Начать с теории'
-    };
-    app.innerHTML = `
-    <section class="welcome"><div class="wrap">
-      <h1>${T.h}</h1><p class="hero__lead">${T.lead}</p>
-      <div class="hero__cta"><a class="btn" href="/try" data-link>${T.tryB}</a><a class="linkbtn welcome__login" href="/login?mode=register" data-link>${T.reg}</a></div>
-    </div></section>
-    <section class="block"><div class="wrap"><div class="block__head"><h2>${T.how}</h2></div>
-      <ol class="how">${T.steps.map(([h, p], i) => `<li><span class="how__n">${i + 1}</span><b>${h}</b><p>${p}</p></li>`).join('')}</ol></div></section>
-    <section class="block"><div class="wrap"><div class="block__head"><h2>${T.access}</h2><a class="btn btn--ghost btn--sm" href="/theory" data-link>${T.theory}</a></div>${accessHtml()}<p class="muted welcome__note">${T.note}</p></div></section>
-    ${footer()}`;
-  }
-
-  // Восстановление доступа: Google, личный код, код учителя или администратора.
   function viewForgot() {
     const kk = lang === 'kk';
     const T = kk ? {
@@ -1264,6 +1335,23 @@
       ${L.privSections.map(([h, t]) => `<div class="about__block"><h2>${h}</h2><p>${t}</p></div>`).join('')}
       <div style="margin-top:32px"><a href="/" data-link class="btn">${me ? L.aboutCta : L.loginBtn}</a></div>
     </div></div>${footer()}`;
+  }
+
+  function viewTerms() {
+    setTitle(L.termsTitle);
+    app.innerHTML = `
+    <div class="page"><div class="wrap narrow">
+      <h1>${L.termsTitle}</h1>
+      <p class="page__lead">${L.termsUpdated}</p>
+      ${L.termsSections.map(([h, t]) => `<div class="about__block"><h2>${h}</h2><p>${t}</p></div>`).join('')}
+      <div style="margin-top:32px"><a href="/" data-link class="btn">${me ? L.aboutCta : L.loginBtn}</a></div>
+    </div></div>${footer()}`;
+  }
+  // Сайт не ответил при загрузке аккаунта: не выкидываем из аккаунта, а предлагаем повторить.
+  function viewOffline() {
+    setTitle(L.offlineT);
+    app.innerHTML = `<div class="page"><div class="wrap narrow empty-state" role="alert"><h1>${L.offlineT}</h1><p class="page__lead">${L.offlineP}</p><button type="button" class="btn" id="retryBtn">${L.retry}</button></div></div>`;
+    $('#retryBtn').onclick = () => route();
   }
 
   // ---------- о проекте ----------

@@ -43,6 +43,7 @@ function memoryStore() {
       save(); return db.players[a.id];
     },
     async findByUsername(u) { return byUsername(u); },
+    async findByEmail(e) { const v = String(e || '').toLowerCase(); return v ? Object.values(db.players).find(p => String(p.email || '').toLowerCase() === v) || null : null; },
     async findByGoogle(sub) { return Object.values(db.players).find(p => p.google_sub === sub) || null; },
     async linkGoogle(id, sub, email) {
       if (Object.values(db.players).some(p => p.google_sub === sub && p.id !== id)) return false;
@@ -190,6 +191,8 @@ function pgStore(url) {
       return r.rows[0] || null;
     },
     async findByUsername(u) { return (await q('select * from players where username=$1', [u])).rows[0] || null; },
+    // Почта для входа: без учёта регистра; если вдруг у двух аккаунтов одна почта — берём самый старый.
+    async findByEmail(e) { const v = String(e || '').toLowerCase(); return v ? (await q('select * from players where lower(email)=$1 order by created_at limit 1', [v])).rows[0] || null : null; },
     async findByGoogle(sub) { return (await q('select * from players where google_sub=$1', [sub])).rows[0] || null; },
     async linkGoogle(id, sub, email) {
       try { await q('update players set google_sub=$2, email=$3, updated_at=now() where id=$1', [id, sub, email]); return true; }

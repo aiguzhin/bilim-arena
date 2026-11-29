@@ -30,7 +30,8 @@ window.ACC = (() => {
   function hashColor(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return Object.keys(COLORS)[h % 8]; }
   function initials(name) { return String(name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase(); }
   function avatar(u, size = 'md') {
-    if (u.photo) return `<img class="ava ava--${size}" src="${u.photo}" alt="" aria-hidden="true">`;
+    // Фото с сервера открывается только с ключом вошедшего (window.BA_MK из /api/me).
+    if (u.photo) return `<img class="ava ava--${size}" src="${String(u.photo).startsWith('/p/') && window.BA_MK ? `${u.photo}&k=${encodeURIComponent(window.BA_MK)}` : u.photo}" alt="" aria-hidden="true">`;
     const c = COLORS[u.avatar] || COLORS[hashColor(u.username)];
     return `<span class="ava ava--${size}" style="background:${c}" aria-hidden="true">${(String(u.name || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()).replace(/[<>&"]/g, '')}</span>`;
   }
@@ -211,8 +212,8 @@ window.ACC = (() => {
         ${avatar(a, 'md')}<span><b>${X.esc(a.name)}</b><small>@${X.esc(a.username)}${a.rating ? ' · ' + a.rating : ''}</small></span>
         ${a.token === cur ? `<em>${A().current}</em>` : ''}</button></li>`).join('')}</ul>
       <div class="accadd">
-        <a class="btn btn--sm" href="/login?mode=login" data-link>${A().addLogin}</a>
-        <a class="btn btn--ghost btn--sm" href="/login?mode=register" data-link>${A().addNew}</a>
+        <a class="btn btn--sm" href="/login?mode=login&add=1" data-link>${A().addLogin}</a>
+        <a class="btn btn--ghost btn--sm" href="/login?mode=register&add=1" data-link>${A().addNew}</a>
       </div>
       <div class="dlg__actions"><button class="btn btn--ghost" type="button" data-x>${A().cancel}</button></div>
     </div>`;

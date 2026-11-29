@@ -2207,3 +2207,36 @@ a, button, label, summary, [role="button"] { touch-action: manipulation; }
 @media (max-width: 560px) { .rv__pair { grid-template-columns: 1fr; } }
 /* Капслок оставлен только для кодов и сертификата; подписи — обычным регистром. */
 .tcard__kicker, .streak__k, .invpop__k, .tcount__k, .daily__head, .th-rule h2, .ps__note b { text-transform: none; letter-spacing: 0; }
+.on-auth .nav__login { display: none !important; }
+
+/* ---------- Стартовый экран: о проекте слева, вход и регистрация справа ---------- */
+.start { padding: 64px 0 72px; }
+.start .auth__grid { grid-template-columns: minmax(0, 1fr) 440px; gap: 64px; }
+.start__brand { margin: 0 0 14px; font: 700 15px/1 var(--display); color: var(--gold-ink); letter-spacing: .02em; }
+.start .auth__pitch h1 { max-width: 13ch; }
+.start .hero__lead { max-width: 46ch; margin-top: 16px; }
+.start .hero__lead b { display: block; margin-bottom: 6px; color: var(--heading); }
+.start__facts { list-style: none; margin: 32px 0 0; padding: 0; max-width: 46ch; }
+.start__facts li { padding: 12px 0; border-top: 1px solid var(--line); color: var(--ink); font-weight: 500; }
+.start__facts li:last-child { border-bottom: 1px solid var(--line); }
+.auth__form[hidden] { display: none; }
+.auth__alt { margin: 0; text-align: center; font-size: 14.5px; }
+.auth__alt a, .auth__alt .linkbtn { font-weight: 600; }
+.auth__docs { margin: 18px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13.5px; text-align: center; }
+fieldset.field { border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.field legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 14px; }
+.agepick .radio { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 400; color: var(--ink); cursor: pointer; }
+.check a { font-weight: 600; }
+/* Ошибка у поля: текст под полем и красная рамка; смысл не только в цвете — есть текст. */
+.ferr { display: block; color: var(--bad-ink); font-size: 13.5px; font-weight: 500; margin-top: 2px; }
+.check .ferr { flex-basis: 100%; }
+.check:has(.ferr) { flex-wrap: wrap; }
+input[aria-invalid="true"]:not([type=checkbox]):not([type=radio]) { border-color: var(--bad) !important; }
+@media (max-width: 900px) {
+  .start { padding: 28px 0 48px; }
+  .start .auth__grid { grid-template-columns: 1fr; gap: 24px; }
+  .start .auth__pitch h1 { font-size: 30px; }
+  .start .hero__lead { font-size: 16.5px; margin-top: 10px; }
+  .start__facts { display: none; }
+}
+@media (max-width: 900px) { .start__brand { display: none; } }

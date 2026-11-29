@@ -704,22 +704,6 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
     res.json({ on: !!req.body?.on, count: ids.length });
   }));
 
-  // Пример тренировки без регистрации: 5 вопросов с разбором, ничего не сохраняется.
-  const demoPool = k => (BANK[k]?.q || []).filter(q => q.e && (q.e.ru || q.e.kk) && !q.type && !q.img && !q.ctx);
-  app.get('/api/demo', wrap(async (req, res) => {
-    const k = BANK[req.query.s] ? String(req.query.s) : 'math';
-    const items = shuffle(demoPool(k).slice()).slice(0, 5).map(q => itemView(q.id, shuffle([...Array(q.o.ru.length).keys()]), new Set()));
-    res.set('Cache-Control', 'no-store').json({ k, items, subjects: Object.keys(BANK).filter(x => demoPool(x).length >= 5) });
-  }));
-  app.post('/api/demo/check', wrap(async (req, res) => {
-    const id = String(req.body?.id || ''), q = mock.byId.get(id), ord = req.body?.ord;
-    if (!q || !Array.isArray(ord) || ord.length !== q.o.ru.length || [...ord].sort((a, b) => a - b).some((v, i) => v !== i)) return res.status(400).json({ error: 'pick' });
-    const it = { id, ord };
-    const answer = mock.cleanAnswers([{ k: 'x', items: [it] }], { 'x.0': req.body?.answer })['x.0'];
-    const v = mock.view(it, true, answer);
-    const ti = q.tp && q.tp !== 'other' ? TOPICS.info(id.split(':')[0], q.tp) : null;
-    res.json({ got: v.got, max: v.max, a: v.a, e: v.e, tp: ti ? q.tp : null, note: v.got < v.max && ti?.note ? { topic: ti.name, text: ti.note } : null });
-  }));
 
   return { ratingCache, ensureWeekly, topicStats, weakTopics, achievementsOf };
 };

@@ -56,7 +56,8 @@ async function main() {
   };
 
   try {
-    const stud = (await post('/api/register', { username: 'test_s' + Date.now() % 1e6, password: 'secret12', name: 'Тест Ученик' })).token;
+    const sname = 'test_s' + Date.now() % 1e6;
+    const stud = (await post('/api/register', { username: sname, email: sname + '@mail.kz', password: 'secret12', name: 'Тест Ученик', terms: true, age: 'minor', parent: true })).token;
     if (!stud) throw new Error('Не удалось зарегистрировать тестового ученика');
 
     section('Заголовки безопасности');
@@ -69,6 +70,36 @@ async function main() {
     ok(!h.get('strict-transport-security'), 'HSTS не отправляется по обычному HTTP');
     const hs = (await fetch(B + '/', { headers: { 'X-Forwarded-Proto': 'https' } })).headers;
     ok(/max-age=\d+/.test(hs.get('strict-transport-security') || ''), 'HSTS отправляется за HTTPS-прокси');
+
+    section('Вход обязателен');
+    for (const u of ['/api/subjects', '/api/theory', '/api/ratings', '/api/leaders', '/api/unis', '/api/tours', '/api/practice', '/api/me', '/api/users/' + sname, '/api/daily'])
+      ok((await fetch(B + u)).status === 401, `без входа ${u} → 401`);
+    ok((await fetch(B + '/p/' + sname)).status === 401, 'фото профиля без ключа не отдаётся');
+    ok((await fetch(B + '/api/config')).status === 200, 'настройки входа доступны без аккаунта');
+    const reg = async b => (await fetch(B + '/api/register', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.1.0.${ipN++}` }, body: JSON.stringify({ username: 'c' + Date.now() % 1e7, password: 'secret12', name: 'Тест', ...b }) })).json();
+    ok((await reg({ age: 'adult' })).error === 'terms', 'регистрация без принятия правил отклоняется');
+    ok((await reg({ terms: true })).error === 'age', 'регистрация без возрастной группы отклоняется');
+    ok((await reg({ terms: true, age: 'minor' })).error === 'parent', 'младше 18 без согласия родителя — отказ');
+    ok(!!(await reg({ terms: true, age: 'adult' })).token, 'взрослый с принятыми правилами регистрируется');
+    {
+      const c = await ctx(); const p = await open(c, '/ent?x=1');
+      ok(p.url().endsWith('/login?next=%2Fent%3Fx%3D1'), 'закрытая страница → вход с адресом возврата', p.url());
+      ok(!(await p.$('#tabbar:visible')) && !(await p.$('.nav__theory:visible')), 'гость не видит разделов платформы');
+      await p.fill('#loginForm input[name=login]', sname + '@mail.kz'); await p.fill('#loginForm input[name=password]', 'secret12');
+      await p.click('#loginBtn'); await p.waitForTimeout(900);
+      ok(new URL(p.url()).pathname === '/ent', 'после входа по почте — возврат на запрошенную страницу', p.url());
+      await c.close();
+      for (const lang of ['ru', 'kk']) {
+        const k = await ctx({ lang }); const q = await open(k, '/');
+        await q.click('#tab-register');
+        ok(await q.isVisible('#regForm input[name=terms]') && await q.isVisible('#regForm input[name=age]'), `регистрация с согласиями на ${lang}`);
+        await q.fill('#regForm input[name=username]', 'kk_' + Date.now() % 1e6); await q.fill('#regForm input[name=password]', 'secret12'); await q.fill('#regForm input[name=name]', 'Айгерім');
+        await q.click('#regBtn'); await q.waitForTimeout(200);
+        ok(await q.evaluate(() => document.activeElement?.name === 'age' && !!document.querySelector('#ferr-age')), `${lang}: без возраста — ошибка у поля и фокус`);
+        ok(await q.inputValue('#regForm input[name=name]') === 'Айгерім', `${lang}: введённые данные сохраняются при ошибке`);
+        await k.close();
+      }
+    }
 
     section('Кнопка меню и подписи');
     for (const [lang, want] of [['ru', 'Меню'], ['kk', 'Мәзір']]) {
@@ -93,18 +124,18 @@ async function main() {
     section('Формы с ошибками');
     {
       const c = await ctx(); const p = await open(c, '/login?mode=login');
-      await p.click('#authBtn'); await p.waitForTimeout(200);
-      ok(await p.evaluate(() => document.activeElement?.name === 'username' && document.activeElement.getAttribute('aria-invalid') === 'true'), 'вход: пустой логин получает фокус и aria-invalid');
-      ok((await p.textContent('#authError')).trim().length > 0, 'вход: текст ошибки показан');
-      await p.fill('input[name="username"]', 'nobody_here'); await p.fill('input[name="password"]', 'wrongpass1'); await p.click('#authBtn'); await p.waitForTimeout(600);
-      ok((await p.textContent('#authError')).trim().length > 0, 'вход: неверный пароль — сообщение об ошибке');
+      await p.click('#loginBtn'); await p.waitForTimeout(200);
+      ok(await p.evaluate(() => document.activeElement?.name === 'login' && document.activeElement.getAttribute('aria-invalid') === 'true'), 'вход: пустое поле получает фокус и aria-invalid');
+      ok(!!(await p.$('#loginForm .ferr')), 'вход: текст ошибки рядом с полем');
+      await p.fill('#loginForm input[name="login"]', 'nobody_here'); await p.fill('#loginForm input[name="password"]', 'wrongpass1'); await p.click('#loginBtn'); await p.waitForTimeout(600);
+      ok((await p.textContent('#loginError')).trim().length > 0, 'вход: неверный пароль — сообщение об ошибке');
       const f = await open(c, '/forgot');
       ok(await f.evaluate(() => document.activeElement?.name === 'username'), 'восстановление: на компьютере фокус в поле логина');
       await f.click('#fgBtn'); await f.waitForTimeout(200);
       ok(await f.evaluate(() => document.activeElement?.getAttribute('aria-invalid') === 'true'), 'восстановление: пустая форма — фокус на первом поле с ошибкой');
       await c.close();
       const m = await ctx({ mobile: true }); const mp = await open(m, '/login?mode=login');
-      ok(await mp.evaluate(() => !document.activeElement || document.activeElement === document.body), 'телефон: клавиатура не открывается сама на входе');
+      ok(await mp.evaluate(() => !document.activeElement || document.activeElement === document.body || document.activeElement.tagName === 'A'), 'телефон: клавиатура не открывается сама на входе');
       await m.close();
     }
 
@@ -121,7 +152,7 @@ async function main() {
     }
 
     section('Доступность (axe) в светлой и тёмной теме');
-    const pages = [[null, ['/', '/login', '/forgot', '/theory', '/unis', '/try']], [stud, ['/', '/practice', '/settings/account', '/rating', '/chat', '/plan']]];
+    const pages = [[null, ['/login', '/forgot', '/terms', '/privacy']], [stud, ['/', '/practice', '/theory', '/unis', '/settings/account', '/rating', '/chat', '/plan']]];
     for (const scheme of ['light', 'dark']) for (const [token, list] of pages) {
       const c = await ctx({ token, scheme, bypass: true });
       for (const p of list) { const page = await open(c, p); const v = await axe(page); ok(!v.length, `${scheme} ${token ? 'ученик' : 'гость'} ${p}`, v.join('; ')); await page.close(); }
