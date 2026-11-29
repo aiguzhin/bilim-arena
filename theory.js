@@ -9,10 +9,8 @@ module.exports = function (app, { BANK }) {
   function page(s, k) {
     const t = TOPICS.info(s, k);
     if (!t?.note || !BANK[s]) return null;
-    // Примеры: задания с одним ответом и объяснением, по возможности без рисунков, короткие.
-    const pool = BANK[s].q.filter(q => q.tp === k && !q.type && !q.c && q.e?.ru && q.e.ru.length > 20 && q.t.ru.length < 260);
-    const step = Math.max(1, Math.floor(pool.length / 3));
-    const ex = [0, step, step * 2].map(i => pool[i]).filter(Boolean).slice(0, 3)
+    // Разобранные примеры отложены в bank/index.js (BANK[s].ex) и не попадают в тренировки и пробные ЕНТ.
+    const ex = (BANK[s].ex || []).filter(q => q.tp === k)
       .map(q => ({ t: q.t, o: q.o, a: q.a, e: q.e, img: q.img || null }));
     const others = (TOPICS.TOPICS[s] || []).filter(x => x.note && x.k !== k).map(x => ({ k: x.k, name: x.name }));
     return { s, subject: BANK[s].name, k, name: t.name, note: t.note, examples: ex, count: BANK[s].q.filter(q => q.tp === k).length, others };

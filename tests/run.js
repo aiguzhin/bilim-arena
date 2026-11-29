@@ -139,6 +139,24 @@ async function main() {
       await m.close();
     }
 
+    section('Каталог: темы, теория, ошибки из тренировок');
+    {
+      const api = async (p, body) => (await fetch(B + p, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + stud }, body: body ? JSON.stringify(body) : undefined })).json();
+      const th = await api('/api/theory');
+      ok(th.subjects.length === 16, 'теория есть по всем 16 предметам', String(th.subjects.length));
+      for (const s of ['history', 'reading', 'worldhistory', 'kazlit', 'ruslang', 'english']) ok((th.subjects.find(x => x.s === s)?.topics.length || 0) >= 4, `темы теории: ${s}`);
+      const st = await api('/api/practice/start', { subject: 'physics' });
+      ok(st.items.length === 10 && st.items.every(i => i.fmt && i.lv), 'у заданий тренировки есть формат и уровень');
+      let wrong = null;
+      for (const it of st.items) {
+        const n = it.q.o.ru.length, ans = it.q.type === 'm' ? [0] : it.q.type === 'p' ? it.q.l.ru.map(() => 0) : 0;
+        const r = await api('/api/practice/check', { id: it.id, ord: it.ord, answer: ans });
+        if (r.got < r.max) { wrong = it.id; break; }
+      }
+      const pr = await api('/api/practice');
+      ok(wrong && pr.total >= 1, 'ошибка из тренировки попала в «Работу над ошибками»');
+    }
+
     section('Тренировка и разбор ответа');
     {
       const c = await ctx({ token: stud }); const p = await open(c, '/practice?s=physics&tp=kin');

@@ -624,7 +624,8 @@ module.exports = function mount(app, { db, auth, wrap, store, COMBOS, SUBJECTS, 
   }));
   // Незаконченная тренировка хранится на сервере (kv['ps:<id>']), чтобы продолжить с любого устройства.
   const psKey = pid => 'ps:' + pid;
-  const itemView = (id, ord, mistakes) => { const q = mock.byId.get(id); return q && { id, ord, mistake: mistakes.has(id), k: id.split(':')[0], q: mock.view({ id, ord }, false) }; };
+  // Метки задания: тема, формат ЕНТ (single/ctx/m/p) и уровень A/B/C — показываем ученику над вопросом.
+  const itemView = (id, ord, mistakes) => { const q = mock.byId.get(id); const k = id.split(':')[0]; return q && { id, ord, mistake: mistakes.has(id), k, tpName: q.tp && q.tp !== 'other' ? TOPICS.nameOf(k, q.tp) : null, fmt: q.fmt || null, lv: q.lv || null, q: mock.view({ id, ord }, false) }; };
   const bookmarksOf = async pid => ((await db.kvGet('bm:' + pid))?.val?.ids || []).filter(id => mock.byId.has(id));
 
   app.post('/api/practice/start', auth, wrap(async (req, res) => {

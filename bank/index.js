@@ -53,6 +53,73 @@ for (const [k, s] of Object.entries(BANK)) s.name = { ...s.name, en: ENNAMES[k] 
 const RETIRED = require('./retired');
 const ALL = new Map();
 const { topicOf } = require('./topics');
+const { TOPICS } = require('./topics');
 for (const [k, s] of Object.entries(BANK)) { for (const q of s.q) { ALL.set(q.id, q); q.tp = topicOf(k, q); } s.q = s.q.filter(q => !RETIRED.has(q.id)); }
+
+// ---------- Повторы (аудит ноябрь 2026) ----------
+// 1) Точные повторы (тот же текст и те же варианты) — оставляем первое задание.
+// 2) Шаблонные варианты «то же условие, другие числа» — оставляем не больше двух на шаблон,
+//    чтобы в одной тренировке или пробном не попадались почти одинаковые задания.
+// Убранные остаются в ALL (старые результаты открываются), список — BANK.DUPES для отчёта.
+const norm = t => String(t || '').replace(/ё/g, 'е').replace(/[«»"“”„.,:;!?()\-–—]/g, ' ').replace(/\s+/g, ' ').trim();
+const DUPES = [];
+for (const [k, s] of Object.entries(BANK)) {
+  const exact = new Set(), tmpl = new Map();
+  s.q = s.q.filter(q => {
+    const t = norm(q.t.ru), key = `${t}#${(q.o?.ru || []).map(norm).sort().join('|')}#${norm(q.ctx?.ru || '').slice(0, 200)}`;
+    if (exact.has(key)) { DUPES.push({ id: q.id, why: 'exact' }); return false; }
+    exact.add(key);
+    if (q.ctx || q.type || t.length < 25) return true; // вопросы к тексту и форматы с выбором — не шаблоны
+    q.tk = `${k}#${t.toLowerCase().replace(/\d+([.,]\d+)?/g, 'N')}`;
+    const n = (tmpl.get(q.tk) || 0) + 1; tmpl.set(q.tk, n);
+    if (n > 2) { DUPES.push({ id: q.id, why: 'template' }); return false; }
+    return true;
+  });
+}
+
+// ---------- Разобранные примеры для теории ----------
+// По две задачи на тему уходят в теорию как разобранные примеры и не попадают в тренировки и пробные,
+// чтобы ученик не встречал в тесте задание, решение которого уже прочитал.
+for (const [k, s] of Object.entries(BANK)) {
+  s.ex = [];
+  for (const t of TOPICS[k] || []) {
+    if (!t.note) continue;
+    const pool = s.q.filter(q => q.tp === t.k && !q.type && !q.c && !q.ctx && q.e?.ru && q.e.ru.length > 20 && q.t.ru.length < 260);
+    if (pool.length < 8) continue; // в маленькой теме примеры не забираем — справка остаётся без них
+    const step = Math.floor(pool.length / 2);
+    for (const q of [pool[0], pool[step]]) s.ex.push(q);
+  }
+  const ex = new Set(s.ex.map(q => q.id));
+  s.q = s.q.filter(q => !ex.has(q.id));
+}
+
+// ---------- Формат и уровень ----------
+// Формат ЕНТ: single — один ответ, ctx — по контексту, m — один или несколько ответов, p — на соответствие.
+// Уровень A/B/C определяется автоматически по формату и объёму решения — это ориентир, а не оценка НЦТ.
+const level = q => {
+  if (q.type === 'm' || q.type === 'p') return 'C';
+  const e = (q.e?.ru || '').length, t = (q.t?.ru || '').length;
+  const steps = (q.e?.ru || '').split(/[.;]|⇒|→|=/).length;
+  if (q.ctx) return e > 160 || steps > 5 ? 'C' : 'B';
+  if (e > 160 || steps > 6 || t > 220) return 'C';
+  if (e > 60 || steps > 3 || t > 110) return 'B';
+  return 'A';
+};
+for (const s of Object.values(BANK)) for (const q of [...s.q, ...s.ex]) { q.fmt = q.type || (q.ctx || q.c ? 'ctx' : 'single'); q.lv = level(q); }
+
+// ---------- Пояснения ----------
+// Пояснения, дописанные после аудита (bank/explain.js): id → [ru, kk]. Заменяют пустые и слишком короткие.
+const EXPLAIN = require('./explain');
+for (const q of ALL.values()) {
+  const add = EXPLAIN[q.id];
+  if (add) q.e = { ...(q.e || {}), ru: add[0], kk: add[1] || add[0] };
+}
+// Задания на соответствие без пояснения: показываем верные пары — это и есть ход решения для такого формата.
+for (const q of ALL.values()) {
+  if (q.type !== 'p' || (q.e?.ru || '').trim() || !q.l) continue;
+  const pairs = lang => (q.l[lang] || q.l.ru).map((l, i) => `${l} — ${(q.o[lang] || q.o.ru)[q.a[i]]}`).join('; ');
+  q.e = { ...(q.e || {}), ru: `Верные пары: ${pairs('ru')}.`, kk: `Дұрыс жұптар: ${pairs('kk')}.` };
+}
 Object.defineProperty(BANK, 'ALL', { value: ALL, enumerable: false });
+Object.defineProperty(BANK, 'DUPES', { value: DUPES, enumerable: false });
 module.exports = BANK;

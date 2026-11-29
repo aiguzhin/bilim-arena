@@ -527,6 +527,10 @@ window.EDU = (() => {
   }
   const hasTheory = (s, k) => !!theoryKeys?.[s]?.has(k);
 
+  // Подписи формата ЕНТ и уровня (уровень определён автоматически — это ориентир).
+  const FMT = () => X.lang() === 'kk'
+    ? { single: 'Бір жауапты', ctx: 'Контекст бойынша', m: 'Бір немесе бірнеше жауап', p: 'Сәйкестендіру', lv: 'Деңгей', lvHint: 'A — базалық, B — орта, C — күрделі; автоматты түрде анықталады' }
+    : { single: 'Один ответ', ctx: 'По контексту', m: 'Один или несколько ответов', p: 'На соответствие', lv: 'Уровень', lvHint: 'A — базовый, B — средний, C — сложный; определён автоматически' };
   async function viewPractice() {
     X.setTitle(P().title); loading();
     const qs = new URLSearchParams(location.search);
@@ -624,7 +628,8 @@ window.EDU = (() => {
         <div class="ps__top"><a href="${back}" data-link class="ps__back">← ${hw ? t().hwTitle : T.title}</a><span class="num muted">${i + 1} / ${d.items.length}</span></div>
         <div class="tplay__prog ps__prog" role="progressbar" aria-label="${esc(t().qOf(i + 1, d.items.length))}" aria-valuemin="0" aria-valuemax="${d.items.length}" aria-valuenow="${i + 1}"><i style="width:${Math.round(i / d.items.length * 100)}%"></i></div>
         <div class="tplay__card${anim ? ' ps__in' : ''}">
-          <div class="ps__head"><p class="ps__kicker">${esc(subj(it.k))} · ${hw ? t().hwTitle : it.mistake ? t().fromMist : label}</p>
+          <div class="ps__head"><p class="ps__kicker">${esc(subj(it.k))}${it.tpName ? ' · ' + esc(X.pick(it.tpName)) : ''} · ${hw ? t().hwTitle : it.mistake ? t().fromMist : label}</p>
+            ${it.fmt ? `<p class="ps__tags"><span>${FMT()[it.fmt] || ''}</span>${it.lv ? `<span title="${FMT().lvHint}">${FMT().lv} ${it.lv}</span>` : ''}</p>` : ''}
             <button type="button" class="ps__star" id="psStar" aria-pressed="${on}" title="${on ? T.starred : T.star}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill="${on ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg><span>${on ? T.starred : T.star}</span></button></div>
           <div id="psQ">${qHtml(it.q, lang, value, res ? { key: res.a } : {})}</div>
           ${res ? reviewHtml(it.q, value, res, it.k) : ''}
