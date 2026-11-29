@@ -945,36 +945,30 @@
   }
 
   // ---------- Google ----------
-  let gConfig = null, gScript = null;
+  let gConfig = null;
   async function googleReady() {
     if (!gConfig) gConfig = await fetch('/api/config').then(r => r.json()).catch(() => ({}));
-    if (!gConfig.googleClientId) return false;
-    if (!gScript) gScript = new Promise(res => {
-      const sc = document.createElement('script');
-      sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;
-      sc.onload = () => res(true); sc.onerror = () => res(false);
-      document.head.appendChild(sc);
-    });
-    return gScript;
+    return !!gConfig.googleClientId;
   }
   // Встроенные браузеры (Instagram, Facebook, TikTok, Telegram, WebView) Google не пускает ко входу.
   const inApp = /FBAN|FBAV|Instagram|Line\/|TikTok|musical_ly|Telegram|; wv\)|WebView|GSA\//i.test(navigator.userAgent);
-  // Рисует официальную кнопку Google в элементе el; onCredential получает подписанный токен.
-  // Вход идёт переходом на страницу Google и обратно (без всплывающего окна, которое на телефонах остаётся белым).
-  // Фокус внутри чужого iframe Google не всегда даёт :focus-within, поэтому рамку
-  // фокуса для клавиатуры ставим сами: только после Tab, не при клике мышью.
-  let gFocusOn = false;
-  function gFocusRing() {
-    if (gFocusOn) return; gFocusOn = true;
-    let kb = false;
-    const sync = () => document.querySelectorAll('.gbtn').forEach(b => b.classList.toggle('is-kbfocus', kb && b.contains(document.activeElement)));
-    addEventListener('keydown', e => { if (e.key === 'Tab') kb = true; }, true);
-    addEventListener('pointerdown', () => { kb = false; sync(); }, true);
-    addEventListener('blur', () => setTimeout(sync, 0));
-    addEventListener('focus', sync);
-    document.addEventListener('focusin', sync);
+  // Оригинальный логотип Google: цвета и форма не меняются.
+  const G_LOGO = '<svg class="gbtn__logo" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true" focusable="false"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  const rnd = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+  // Переход на стандартную страницу входа Google. Ответ Google присылает на /api/google/redirect,
+  // а сверка state в этой же вкладке защищает от подставленного чужого входа.
+  function googleGo() {
+    const state = rnd(), nonce = rnd();
+    try { sessionStorage.setItem('ba_gstate', state); sessionStorage.setItem('ba_greturn', location.pathname + location.search); } catch {}
+    const q = new URLSearchParams({
+      client_id: gConfig.googleClientId, redirect_uri: `${location.origin}/api/google/redirect`,
+      response_type: 'id_token', response_mode: 'form_post', scope: 'openid email profile',
+      state, nonce, prompt: 'select_account', hl: lang === 'kk' ? 'kk' : 'ru'
+    });
+    location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + q);
   }
 
+  // Кнопка «Войти с Google» в элементе el; onCredential получает подписанный токен Google.
   async function googleButton(el, onCredential) {
     if (!el) return false;
     // Вернулись от Google: токен уже ждёт в sessionStorage.
@@ -988,36 +982,12 @@
       $('#gCopy').onclick = async () => { try { await navigator.clipboard.writeText(location.origin + location.pathname); toast(L.gCopied); } catch { toast(location.origin); } };
       return false;
     }
-    if (!(await googleReady()) || !window.google?.accounts?.id) return false;
-    google.accounts.id.initialize({ client_id: gConfig.googleClientId, ux_mode: 'redirect', login_uri: `${location.origin}/api/google/redirect`, callback: r => onCredential(r.credential), cancel_on_tap_outside: true });
-    // Официальная кнопка Google рисуется в iframe: меняем только разрешённые параметры
-    // (тема, размер, форма, ширина). Логотип, цвета и текст задаёт сам Google.
-    const draw = () => {
-      if (!el.isConnected) return;
-      const t = document.documentElement.dataset.theme;
-      const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-      el.innerHTML = '';
-      el.dataset.gtheme = dark ? 'dark' : 'light';
-      google.accounts.id.renderButton(el, {
-        theme: dark ? 'filled_black' : 'outline', size: 'large', shape: 'rectangular', text: 'signin_with', logo_alignment: 'center',
-        width: Math.max(200, Math.min(el.clientWidth || 360, 400)), locale: lang === 'kk' ? 'kk' : 'ru',
-        click_listener: () => { try { sessionStorage.setItem('ba_greturn', location.pathname + location.search); } catch {} }
-      });
-    };
-    // Блок показываем до отрисовки, чтобы ширина кнопки совпала с шириной полей формы.
-    el.closest('.gblock')?.removeAttribute('hidden');
-    draw();
-    const mq = matchMedia('(prefers-color-scheme: dark)');
-    let lastW = el.clientWidth, rt = 0;
-    const onScheme = () => { if (!el.isConnected) return mq.removeEventListener?.('change', onScheme); draw(); };
-    const onResize = () => {
-      if (!el.isConnected) return removeEventListener('resize', onResize);
-      clearTimeout(rt); rt = setTimeout(() => { if (Math.abs(el.clientWidth - lastW) > 8) { lastW = el.clientWidth; draw(); } }, 250);
-    };
-    mq.addEventListener?.('change', onScheme);
-    addEventListener('resize', onResize);
-    gFocusRing();
-    try { sessionStorage.setItem('ba_greturn', location.pathname + location.search); } catch {}
+    if (!(await googleReady()) || !el.isConnected) return false;
+    el.innerHTML = `<button type="button" class="gbtn__b">${G_LOGO}<span>${L.gSignIn}</span></button>`;
+    const btn = el.firstElementChild;
+    btn.onclick = () => { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); googleGo(); };
+    // Вернулись кнопкой «назад» из Google: кнопка снова активна.
+    addEventListener('pageshow', () => { btn.disabled = false; btn.removeAttribute('aria-busy'); }, { once: true });
     el.closest('.gblock')?.removeAttribute('hidden');
     return true;
   }

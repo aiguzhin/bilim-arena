@@ -422,11 +422,26 @@ async function newSession(row, res) {
 // мы сверяем защитный токен и возвращаем ученика на ту же страницу сайта, где он нажал кнопку.
 app.post('/api/google/redirect', express.urlencoded({ extended: false, limit: '20kb' }), (req, res) => {
   const body = req.body || {};
-  const cookie = /(?:^|;\s*)g_csrf_token=([^;]+)/.exec(req.headers.cookie || '')?.[1];
-  const cred = String(body.credential || '');
-  const ok = cookie && body.g_csrf_token && cookie === body.g_csrf_token && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(cred);
+  const JWT = /^[\w-]+\.[\w-]+\.[\w-]+$/;
+  let set;
+  if (typeof body.state === 'string') {
+    // Стандартный вход OAuth (своя кнопка сайта): Google присылает id_token и наш state.
+    // state сверяется со значением, сохранённым в этой вкладке перед переходом к Google.
+    const state = /^[a-f0-9]{32}$/.test(body.state) ? body.state : '';
+    const cred = String(body.id_token || '');
+    if (state && JWT.test(cred)) set = `if(sessionStorage.getItem('ba_gstate')===${JSON.stringify(state)}){sessionStorage.setItem('ba_gcred',${JSON.stringify(cred)});}else{sessionStorage.setItem('ba_gerr','google');}`;
+    else if (body.error === 'access_denied') set = ''; // ученик сам отменил вход
+    else set = `sessionStorage.setItem('ba_gerr','google');`;
+    set += `sessionStorage.removeItem('ba_gstate');`;
+  } else {
+    // Старый вход через кнопку Google Identity Services: сверка cookie g_csrf_token.
+    const cookie = /(?:^|;\s*)g_csrf_token=([^;]+)/.exec(req.headers.cookie || '')?.[1];
+    const cred = String(body.credential || '');
+    const ok = cookie && body.g_csrf_token && cookie === body.g_csrf_token && JWT.test(cred);
+    set = ok ? `sessionStorage.setItem('ba_gcred',${JSON.stringify(cred)});` : `sessionStorage.setItem('ba_gerr','google');`;
+  }
   // Встроенный скрипт этой страницы разрешаем по хешу: общая CSP сайта его бы заблокировала.
-  const js = `try{${ok ? `sessionStorage.setItem('ba_gcred',${JSON.stringify(cred)});` : `sessionStorage.setItem('ba_gerr','google');`}}catch(e){}
+  const js = `try{${set}}catch(e){}
 var r='/login';try{r=sessionStorage.getItem('ba_greturn')||'/login'}catch(e){}if(!/^\\/(?!\\/)/.test(r))r='/login';location.replace(r);`;
   const h = crypto.createHash('sha256').update(js).digest('base64');
   res.set('Content-Security-Policy', `default-src 'none'; script-src 'sha256-${h}'; base-uri 'none'; frame-ancestors 'none'`);

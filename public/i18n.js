@@ -397,8 +397,8 @@ Object.assign(window.I18N.kk, { navTours: 'Турнирлер' });
 Object.assign(window.I18N.ru.acc, { tabAch: 'Достижения', tabClass: 'Класс', menuTeacher: 'Кабинет учителя', menuPractice: 'Тренировка' });
 Object.assign(window.I18N.kk.acc, { tabAch: 'Жетістіктер', tabClass: 'Сынып', menuTeacher: 'Мұғалім кабинеті', menuPractice: 'Жаттығу' });
 
-Object.assign(window.I18N.ru, { gInApp: 'Вход через Google не работает во встроенном браузере (Instagram, Telegram, TikTok). Откройте сайт в Chrome или Safari — или войдите по логину и паролю.', gCopyLink: 'Скопировать ссылку на сайт', gCopied: 'Ссылка скопирована — вставьте её в Chrome или Safari' });
-Object.assign(window.I18N.kk, { gInApp: 'Google арқылы кіру кіріктірілген браузерде (Instagram, Telegram, TikTok) жұмыс істемейді. Сайтты Chrome немесе Safari-де ашыңыз — немесе логин мен құпиясөз арқылы кіріңіз.', gCopyLink: 'Сайт сілтемесін көшіру', gCopied: 'Сілтеме көшірілді — оны Chrome немесе Safari-ге қойыңыз' });
+Object.assign(window.I18N.ru, { gSignIn: 'Войти с Google', gInApp: 'Вход через Google не работает во встроенном браузере (Instagram, Telegram, TikTok). Откройте сайт в Chrome или Safari — или войдите по логину и паролю.', gCopyLink: 'Скопировать ссылку на сайт', gCopied: 'Ссылка скопирована — вставьте её в Chrome или Safari' });
+Object.assign(window.I18N.kk, { gSignIn: 'Google арқылы кіру', gInApp: 'Google арқылы кіру кіріктірілген браузерде (Instagram, Telegram, TikTok) жұмыс істемейді. Сайтты Chrome немесе Safari-де ашыңыз — немесе логин мен құпиясөз арқылы кіріңіз.', gCopyLink: 'Сайт сілтемесін көшіру', gCopied: 'Сілтеме көшірілді — оны Chrome немесе Safari-ге қойыңыз' });
 
 Object.assign(window.I18N.ru, { tbHome: 'Главная', tbEnt: 'ЕНТ', tbPlay: 'Игры', tbTours: 'Турниры', tbRating: 'Рейтинг', tbPractice: 'Тренировка', tbMe: 'Профиль', navPractice: 'Тренировка', navTheory: 'Теория' });
 Object.assign(window.I18N.kk, { tbHome: 'Басты бет', tbEnt: 'ҰБТ', tbPlay: 'Ойындар', tbTours: 'Турнир', tbRating: 'Рейтинг', tbPractice: 'Жаттығу', tbMe: 'Профиль', navPractice: 'Жаттығу', navTheory: 'Теория' });

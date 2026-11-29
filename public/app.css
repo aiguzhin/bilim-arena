@@ -319,8 +319,8 @@ footer.foot { border-top: 1px solid var(--line); padding: 28px 0 40px; color: va
 .dlg::backdrop { background: rgba(14,37,82,.45); }
 .dlg__body { padding: 28px; display: grid; gap: 14px; }
 .dlg h2 { font-size: 24px; }
-.field { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
-.field input, .field select { height: 48px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 14px; font-weight: 400; font-size: 16px; background: var(--card); }
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; font-size: 14px; font-weight: 600; }
+.field input, .field select { height: 48px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 14px; font-weight: 400; font-size: 16px; background: var(--card); min-width: 0; width: 100%; }
 .field input:focus, .field select:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 35%, transparent); }
 .check { display: flex; gap: 10px; font-size: 14px; color: var(--ink-2); align-items: flex-start; }
 .check input { margin-top: 3px; width: 18px; height: 18px; accent-color: var(--blue); }
@@ -372,7 +372,7 @@ body.guest .auth-only { display: none !important; }
 .auth__points li::before { content: ''; position: absolute; left: 0; top: 10px; width: 12px; height: 3px; border-radius: 2px; background: var(--gold); }
 .auth__card { padding: 24px; }
 .auth__card .tabs-sm { width: 100%; display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 18px; }
-.auth__form { display: grid; gap: 14px; }
+.auth__form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .field small { font-weight: 400; color: var(--ink-3); font-size: 13px; }
 .field select { height: 48px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 14px; font-size: 16px; background: var(--card); }
 
@@ -414,19 +414,33 @@ body.guest .auth-only { display: none !important; }
 
 /* ---------- Google ---------- */
 .gblock { margin-bottom: 4px; }
-/* Контейнер официальной кнопки: без своей подложки, по ширине формы.
-   Сама кнопка (iframe Google) не перекрашивается. */
-.gbtn { width: 100%; min-height: 44px; display: flex; justify-content: center; align-items: center; background: transparent; border-radius: 6px; }
-.gbtn > div, .gbtn iframe { max-width: 100%; color-scheme: normal; }
-.gbtn iframe { display: block; margin: 0 !important; }
-.gbtn:has(:focus-visible), .gbtn.is-kbfocus { outline: 3px solid var(--link); outline-offset: 3px; }
+/* Кнопка входа через Google в стиле сайта; логотип Google — оригинальный. */
+.gbtn { display: flex; }
+.gbtn__b {
+  display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%;
+  min-height: 48px; padding: 0 20px; border-radius: 10px; cursor: pointer;
+  background: var(--card); color: var(--ink); font: inherit; font-weight: 600;
+  border: 1.5px solid var(--line);
+  transition: background-color .15s, border-color .15s;
+}
+.gbtn__b:hover { background: var(--field); border-color: color-mix(in srgb, var(--blue), var(--line) 40%); }
+.gbtn__b:active { background: color-mix(in srgb, var(--field), var(--ink) 6%); }
+.gbtn__b:focus-visible { outline: 3px solid var(--link); outline-offset: 2px; }
+.gbtn__b:disabled { cursor: progress; opacity: .7; }
+.gbtn__logo { flex: none; }
+[data-theme="dark"] .gbtn__b { background: var(--field); border-color: color-mix(in srgb, var(--blue), transparent 50%); }
+[data-theme="dark"] .gbtn__b:hover { background: color-mix(in srgb, var(--field), #fff 5%); border-color: color-mix(in srgb, var(--blue), #fff 25%); }
+@media (prefers-color-scheme: dark) {
+  [data-theme="system"] .gbtn__b { background: var(--field); border-color: color-mix(in srgb, var(--blue), transparent 50%); }
+  [data-theme="system"] .gbtn__b:hover { background: color-mix(in srgb, var(--field), #fff 5%); border-color: color-mix(in srgb, var(--blue), #fff 25%); }
+}
 .or { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--ink-3); font-size: 14px; }
 .or::before, .or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 #gAuthError:empty { display: none; }
 .glink { margin-top: 18px; }
 .glink__row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; color: var(--ink-2); font-size: 15px; }
 .glink__row .gblock { margin: 0; }
-.glink__row .gbtn { width: auto; justify-content: flex-start; }
+.glink__row .gbtn__b { width: auto; min-height: 44px; }
 .glink__ok { display: inline-block; font-size: 14px; color: var(--good-ink); background: var(--good-soft); padding: 6px 12px; border-radius: 999px; font-weight: 600; }
 
 /* ---------- подсказки школ ---------- */
@@ -2293,3 +2307,4 @@ input[aria-invalid="true"]:not([type=checkbox]):not([type=radio]) { border-color
 .qrep #qrepBox { display: grid; gap: 8px; width: 100%; }
 .qrep #qrepBox[hidden] { display: none; }
 .qrep textarea { width: 100%; }
+@media (max-width: 359px) { .auth__card { padding: 18px; } }
